@@ -1,4 +1,10 @@
-export const bn = {
+import type { en } from "./en";
+
+type TranslationShape<T> = {
+  [K in keyof T]: T[K] extends string ? string : TranslationShape<T[K]>;
+};
+
+export const bn: TranslationShape<typeof en> = {
   common: {
     appName: "রেস্টুরেন্ট হিসাব",
     loading: "লোড হচ্ছে...",
@@ -90,6 +96,20 @@ export const bn = {
     to: "শেষ তারিখ",
     applyRange: "দেখুন",
     metrics: {
+      todayTotalSales: "আজকের বিক্রি",
+      periodTotalSales: "সময়ের মোট বিক্রি",
+      todayTotalRevenue: "আজকের মোট আয়",
+      periodTotalRevenue: "সময়ের মোট আয়",
+      todayProductionCost: "আজকের উৎপাদন খরচ",
+      periodProductionCost: "সময়ের উৎপাদন খরচ",
+      todayGrossProfit: "আজকের মোট লাভ",
+      periodGrossProfit: "সময়ের মোট লাভ",
+      periodNetProfit: "নিট লাভ",
+      totalItemsSold: "মোট বিক্রিত খাবার",
+      costOfSoldItems: "বিক্রিত খাবারের খরচ",
+      producedSubtext: "তৈরি: {{produced}} · অবশিষ্ট: {{unsold}}",
+      expensesSubtext: "খরচ: {{amount}}",
+      grossSubtext: "মোট লাভ: {{amount}}",
       todaySales: "আজকের বিক্রি",
       periodSales: "মোট বিক্রি",
       todayRevenue: "আজকের আয়",
@@ -135,6 +155,15 @@ export const bn = {
       "আজকের আয় ও লাভ দেখতে প্রথমে খাবার তৈরি ও বিক্রির হিসাব যোগ করুন।",
     addTodaySalesBtn: "আজকের বিক্রি লিখুন",
     charts: {
+      dailyRevenueTitle: "দৈনিক আয় ও উৎপাদন খরচ",
+      dailyRevenueSubtitle: "নির্বাচিত সময়ের দৈনিক আয় ও উৎপাদন খরচ",
+      dailyProfitTitle: "দৈনিক লাভ ও খরচ",
+      dailyProfitSubtitle: "প্রতিদিনের মোট লাভ, নিট লাভ ও অতিরিক্ত খরচ",
+      monthlyComparisonTitle: "মাসভিত্তিক ব্যবসার হিসাব",
+      monthlyComparisonSubtitle: "{{year}} সালের মাসভিত্তিক আয়, খরচ ও লাভ",
+      bestSellingTitle: "সবচেয়ে বেশি বিক্রিত খাবার",
+      bestSellingSubtitle: "এই সময়ে বিক্রির সংখ্যায় শীর্ষ খাবারগুলো",
+      costOfSoldItems: "বিক্রিত খাবারের খরচ",
       dailySalesTitle: "দৈনিক বিক্রি ও আয়",
       dailySalesSubtitle: "নির্বাচিত সময়ের প্রতিদিনের আয়",
       monthlyRevenueTitle: "মাসিক আয়",
@@ -148,6 +177,7 @@ export const bn = {
       expenses: "অতিরিক্ত খরচ",
       unitsSold: "বিক্রির সংখ্যা",
     },
+    noItemsInRange: "এই সময়ে কোনো খাবার বিক্রি হয়নি।",
     accountingNoteTitle: "লাভ কীভাবে হিসাব হয়",
     accountingNoteBody:
       "খরচের আগে লাভ = মোট বিক্রি থেকে আয় − শুধু বিক্রি হওয়া খাবারের তৈরির খরচ। নিট লাভ = খরচের আগে লাভ − দোকান ভাড়া, বেতন, গ্যাস ও বিদ্যুৎ খরচ।",
