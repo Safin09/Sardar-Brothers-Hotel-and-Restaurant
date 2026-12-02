@@ -1,0 +1,120 @@
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/hind-siliguri/400.css";
+@import "@fontsource/hind-siliguri/500.css";
+@import "@fontsource/hind-siliguri/600.css";
+@import "@fontsource/hind-siliguri/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 25% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 160 84% 31%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 94%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 20% 95%;
+    --muted-foreground: 215 16% 44%;
+    --accent: 160 45% 94%;
+    --accent-foreground: 160 84% 24%;
+    --destructive: 346 77% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 22% 89%;
+    --input: 214 22% 87%;
+    --ring: 160 84% 31%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222 36% 7%;
+    --foreground: 210 40% 96%;
+    --card: 222 30% 11%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 30% 11%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 158 64% 44%;
+    --primary-foreground: 222 47% 8%;
+    --secondary: 217 24% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 24% 16%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 160 35% 18%;
+    --accent-foreground: 158 64% 72%;
+    --destructive: 346 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 24% 20%;
+    --input: 217 24% 22%;
+    --ring: 158 64% 44%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans text-base leading-relaxed;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[lang="bn"] body {
+    font-family: "Hind Siliguri", "Noto Sans Bengali", "Plus Jakarta Sans",
+      system-ui, sans-serif;
+    letter-spacing: 0 !important;
+    line-height: 1.65;
+  }
+
+  html[lang="bn"] * {
+    letter-spacing: 0 !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Print optimization for Monthly & Yearly financial statements */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+}
+
+.print-only {
+  display: none;
+}

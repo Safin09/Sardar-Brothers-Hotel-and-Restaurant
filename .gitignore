@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-server/
+uploads/
+prisma/*.db
+prisma/*.db-*
+prisma/*.bak
+.env.local
+*.log
+.env

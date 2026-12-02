@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model FoodItem {
+  id             Int          @id @default(autoincrement())
+  name           String
+  category       String       @default("Snacks")
+  productionCost Float
+  sellingPrice   Float
+  status         String       @default("AVAILABLE")
+  description    String?
+  imageUrl       String?
+  isDemo         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  dailyEntries   DailyEntry[]
+
+  @@index([status])
+  @@index([category])
+}
+
+model DailyEntry {
+  id                    Int       @id @default(autoincrement())
+  date                  String
+  foodItemId            Int?
+  foodItem              FoodItem? @relation(fields: [foodItemId], references: [id], onDelete: SetNull)
+  itemNameSnapshot      String
+  categorySnapshot      String    @default("Snacks")
+  unitProductionCost    Float
+  unitSellingPrice      Float
+  producedQuantity      Int
+  soldQuantity          Int
+  discardedQuantity     Int       @default(0)
+  allowOversellOverride Boolean   @default(false)
+  batchLabel            String?
+  notes                 String?
+  isDemo                Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([date])
+  @@index([foodItemId, date])
+}
+
+model Expense {
+  id        Int      @id @default(autoincrement())
+  title     String
+  category  String
+  amount    Float
+  date      String
+  notes     String?
+  isDemo    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@index([category])
+}
+
+model RestaurantMenu {
+  id           Int      @id @default(autoincrement())
+  title        String   @default("Restaurant Menu")
+  fileName     String
+  originalName String
+  mimeType     String
+  fileSize     Int
+  fileUrl      String
+  notes        String?
+  isActive     Boolean  @default(true)
+  uploadedAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AppSettings {
+  id             Int      @id @default(1)
+  restaurantName String   @default("Sardar Hotel")
+  logoUrl        String?
+  address        String   @default("")
+  contactNumber  String   @default("")
+  currencyCode   String   @default("BDT")
+  currencySymbol String   @default("৳")
+  dateFormat     String   @default("DD/MM/YYYY")
+  theme          String   @default("light")
+  language       String   @default("en")
+  updatedAt      DateTime @updatedAt
+}
