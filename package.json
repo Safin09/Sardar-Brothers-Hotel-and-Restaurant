@@ -8,7 +8,7 @@
     "dev": "concurrently -n API,WEB -c blue,green \"tsx watch server/index.ts\" \"vite\"",
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
-    "build": "vite build && tsc -p tsconfig.server.json",
+    "build": "prisma generate && vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/server/index.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
