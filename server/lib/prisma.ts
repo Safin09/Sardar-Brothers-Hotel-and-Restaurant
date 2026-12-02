@@ -1,6 +1,11 @@
 import { PrismaClient } from "@prisma/client";
 import path from "path";
 
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL =
+    process.env.VERCEL === "1" ? "file:/tmp/dev.db" : "file:./dev.db";
+}
+
 function createPrismaClient(): PrismaClient {
   return new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
