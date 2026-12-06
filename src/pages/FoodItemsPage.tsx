@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,7 +10,9 @@ import {
   UtensilsCrossed,
   ImagePlus,
   X,
-  Info,
+  TrendingUp,
+  TrendingDown,
+  Power,
 } from "lucide-react";
 import type { FoodItemDTO, FoodItemStatus } from "@shared/types";
 import { calculateExpectedProfitPerUnit } from "@shared/finance";
@@ -40,19 +42,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const DEFAULT_CATEGORY_SUGGESTIONS = [
+const QUICK_CATEGORIES = [
   "Snacks",
   "Fast Food",
   "Main Course",
@@ -60,7 +55,6 @@ const DEFAULT_CATEGORY_SUGGESTIONS = [
   "Breakfast",
   "Beverages",
   "Desserts",
-  "Other",
 ];
 
 const formSchema = z.object({
@@ -71,11 +65,11 @@ const formSchema = z.object({
     .min(1, "foodItems.validation.categoryRequired")
     .max(60),
   productionCost: z.coerce
-    .number()
+    .number({ invalid_type_error: "foodItems.validation.nonNegativeCost" })
     .min(0, "foodItems.validation.nonNegativeCost")
     .max(1000000),
   sellingPrice: z.coerce
-    .number()
+    .number({ invalid_type_error: "foodItems.validation.nonNegativePrice" })
     .min(0, "foodItems.validation.nonNegativePrice")
     .max(1000000),
   status: z.enum(["AVAILABLE", "UNAVAILABLE"]),
@@ -141,7 +135,9 @@ export function FoodItemsPage() {
       setItems(res.items);
       setCategories(res.categories);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -150,11 +146,6 @@ export function FoodItemsPage() {
   useEffect(() => {
     void fetchItems();
   }, [fetchItems]);
-
-  const categoryOptions = useMemo(() => {
-    const merged = new Set([...DEFAULT_CATEGORY_SUGGESTIONS, ...categories]);
-    return Array.from(merged);
-  }, [categories]);
 
   const openAddDialog = () => {
     setEditingItem(null);
@@ -229,7 +220,9 @@ export function FoodItemsPage() {
       await fetchItems();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -250,7 +243,9 @@ export function FoodItemsPage() {
       );
       toast.success(t("foodItems.statusUpdated"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     }
   };
 
@@ -266,7 +261,9 @@ export function FoodItemsPage() {
       await fetchItems();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setDeleting(false);
     }
@@ -275,34 +272,39 @@ export function FoodItemsPage() {
   const resolveError = (msg?: string) => (msg ? t(msg) : undefined);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
+      {/* Header & Big CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
             {t("foodItems.title")}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             {t("foodItems.subtitle")}
           </p>
         </div>
-        <Button onClick={openAddDialog} className="self-start sm:self-auto">
-          <Plus className="h-4 w-4" />
+        <Button
+          size="lg"
+          onClick={openAddDialog}
+          data-testid="add-food-item-btn"
+          className="w-full sm:w-auto h-12 text-base font-semibold shadow-sm"
+        >
+          <Plus className="h-5 w-5" />
           {t("foodItems.addItem")}
         </Button>
       </div>
 
-      {/* Filters */}
+      {/* Search & Filters */}
       <Card>
         <CardContent className="p-4">
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="relative sm:col-span-6">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("foodItems.searchPlaceholder")}
-                className="pl-9"
+                className="pl-10"
               />
             </div>
 
@@ -346,147 +348,165 @@ export function FoodItemsPage() {
         </CardContent>
       </Card>
 
-      {/* Historical Price Note */}
-      <div className="flex items-center gap-2.5 rounded-xl border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
-        <Info className="h-4 w-4 shrink-0 text-primary" />
-        <span>{t("foodItems.priceHistoryNote")}</span>
-      </div>
+      {/* Responsive Food Item Cards Grid */}
+      {!loading && items.length === 0 ? (
+        <EmptyState
+          icon={UtensilsCrossed}
+          title={t("foodItems.emptyTitle")}
+          description={t("foodItems.emptyDesc")}
+          action={
+            <Button size="lg" onClick={openAddDialog}>
+              <Plus className="h-5 w-5" />
+              {t("foodItems.addItem")}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => {
+            const isAvailable = item.status === "AVAILABLE";
+            const isProfitPositive = item.expectedProfitPerUnit >= 0;
 
-      {/* Items Table */}
-      <Card>
-        <CardContent className="p-0">
-          {!loading && items.length === 0 ? (
-            <div className="p-6">
-              <EmptyState
-                icon={UtensilsCrossed}
-                title={t("common.noData")}
-                action={
-                  <Button onClick={openAddDialog}>
-                    <Plus className="h-4 w-4" />
-                    {t("foodItems.addItem")}
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("foodItems.table.item")}</TableHead>
-                  <TableHead>{t("foodItems.table.category")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("foodItems.table.productionCost")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("foodItems.table.sellingPrice")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("foodItems.table.expectedProfit")}
-                  </TableHead>
-                  <TableHead>{t("foodItems.table.status")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("common.actions")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl}
-                            alt={item.name}
-                            className="h-10 w-10 rounded-lg object-cover border shrink-0"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                            <UtensilsCrossed className="h-4 w-4" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="font-semibold truncate">
-                            {item.name}
-                          </div>
-                          {item.description && (
-                            <div className="text-xs text-muted-foreground line-clamp-1">
-                              {item.description}
-                            </div>
-                          )}
-                        </div>
+            return (
+              <Card
+                key={item.id}
+                className={cn(
+                  "flex flex-col justify-between overflow-hidden transition-opacity",
+                  !isAvailable && "opacity-75"
+                )}
+              >
+                <CardContent className="p-4 sm:p-5 space-y-4">
+                  {/* Top Info */}
+                  <div className="flex items-start gap-3.5">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="h-16 w-16 rounded-2xl object-cover border shrink-0 bg-muted"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <UtensilsCrossed className="h-7 w-7" />
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{item.category}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(item.productionCost, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {formatCurrency(item.sellingPrice, sym)}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right tabular-nums font-semibold ${
-                        item.expectedProfitPerUnit >= 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
-                      {formatCurrency(item.expectedProfitPerUnit, sym)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={item.status === "AVAILABLE"}
-                          onCheckedChange={() => void toggleStatus(item)}
-                          aria-label={item.name}
-                        />
-                        <Badge
-                          variant={
-                            item.status === "AVAILABLE" ? "success" : "secondary"
-                          }
-                        >
-                          {item.status === "AVAILABLE"
+                    )}
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-lg font-bold leading-snug break-words">
+                          {item.name}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="secondary">{item.category}</Badge>
+                        <Badge variant={isAvailable ? "success" : "outline"}>
+                          {isAvailable
                             ? t("foodItems.available")
                             : t("foodItems.unavailable")}
                         </Badge>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(item)}
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteTarget(item)}
-                          title={t("common.delete")}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                    </div>
+                  </div>
 
-      {/* Add / Edit Dialog */}
+                  {item.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {item.description}
+                    </p>
+                  )}
+
+                  {/* Pricing & Expected Profit Strip */}
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/35 p-3 text-center">
+                    <div>
+                      <p className="text-[11px] sm:text-xs text-muted-foreground">
+                        {t("foodItems.table.sellingPrice")}
+                      </p>
+                      <p className="text-base sm:text-lg font-bold tabular-nums">
+                        {formatCurrency(item.sellingPrice, sym)}
+                      </p>
+                    </div>
+                    <div className="border-x px-1">
+                      <p className="text-[11px] sm:text-xs text-muted-foreground">
+                        {t("foodItems.table.productionCost")}
+                      </p>
+                      <p className="text-base sm:text-lg font-semibold tabular-nums text-muted-foreground">
+                        {formatCurrency(item.productionCost, sym)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] sm:text-xs text-muted-foreground">
+                        {t("foodItems.table.expectedProfit")}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-base sm:text-lg font-bold tabular-nums flex items-center justify-center gap-0.5",
+                          isProfitPositive
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        )}
+                      >
+                        {isProfitPositive ? (
+                          <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <TrendingDown className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span>
+                          {item.expectedProfitPerUnit > 0 ? "+" : ""}
+                          {formatCurrency(item.expectedProfitPerUnit, sym)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Clear Icon + Text Actions */}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant={isAvailable ? "outline" : "secondary"}
+                      size="sm"
+                      onClick={() => void toggleStatus(item)}
+                      className="w-full px-2"
+                    >
+                      <Power className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        {isAvailable
+                          ? t("foodItems.disable")
+                          : t("foodItems.enable")}
+                      </span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditDialog(item)}
+                      className="w-full px-2"
+                    >
+                      <Pencil className="h-4 w-4 shrink-0" />
+                      <span>{t("common.edit")}</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteTarget(item)}
+                      className="w-full px-2 text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4 shrink-0" />
+                      <span>{t("common.delete")}</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Simple Add / Edit Food Item Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="text-xl">
               {editingItem
                 ? t("foodItems.editItem")
                 : t("foodItems.addItem")}
@@ -497,65 +517,56 @@ export function FoodItemsPage() {
           </DialogHeader>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="food-name">{t("foodItems.fields.name")}</Label>
+              <Input
+                id="food-name"
+                placeholder={t("foodItems.fields.namePlaceholder")}
+                {...form.register("name")}
+              />
+              {form.formState.errors.name && (
+                <p className="text-sm text-destructive">
+                  {resolveError(form.formState.errors.name.message)}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="food-category">
+                {t("foodItems.fields.category")}
+              </Label>
+              <Input
+                id="food-category"
+                placeholder={t("foodItems.fields.categoryPlaceholder")}
+                {...form.register("category")}
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() =>
+                      form.setValue("category", cat, { shouldValidate: true })
+                    }
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-medium transition-colors min-h-[32px]",
+                      form.watch("category") === cat
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              {form.formState.errors.category && (
+                <p className="text-sm text-destructive">
+                  {resolveError(form.formState.errors.category.message)}
+                </p>
+              )}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="food-name">{t("foodItems.fields.name")}</Label>
-                <Input
-                  id="food-name"
-                  placeholder={t("foodItems.fields.namePlaceholder")}
-                  {...form.register("name")}
-                />
-                {form.formState.errors.name && (
-                  <p className="text-xs text-destructive">
-                    {resolveError(form.formState.errors.name.message)}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="food-category">
-                  {t("foodItems.fields.category")}
-                </Label>
-                <Input
-                  id="food-category"
-                  list="food-category-suggestions"
-                  placeholder={t("foodItems.fields.categoryPlaceholder")}
-                  {...form.register("category")}
-                />
-                <datalist id="food-category-suggestions">
-                  {categoryOptions.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-                {form.formState.errors.category && (
-                  <p className="text-xs text-destructive">
-                    {resolveError(form.formState.errors.category.message)}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>{t("foodItems.fields.status")}</Label>
-                <Select
-                  value={form.watch("status")}
-                  onValueChange={(val) =>
-                    form.setValue("status", val as FoodItemStatus)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="AVAILABLE">
-                      {t("foodItems.available")}
-                    </SelectItem>
-                    <SelectItem value="UNAVAILABLE">
-                      {t("foodItems.unavailable")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
               <div className="space-y-1.5">
                 <Label htmlFor="food-cost">
                   {t("foodItems.fields.productionCost")}
@@ -563,12 +574,14 @@ export function FoodItemsPage() {
                 <Input
                   id="food-cost"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
+                  placeholder={t("foodItems.fields.productionCostPlaceholder")}
                   {...form.register("productionCost")}
                 />
                 {form.formState.errors.productionCost && (
-                  <p className="text-xs text-destructive">
+                  <p className="text-sm text-destructive">
                     {resolveError(form.formState.errors.productionCost.message)}
                   </p>
                 )}
@@ -581,46 +594,63 @@ export function FoodItemsPage() {
                 <Input
                   id="food-price"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
+                  placeholder={t("foodItems.fields.sellingPricePlaceholder")}
                   {...form.register("sellingPrice")}
                 />
                 {form.formState.errors.sellingPrice && (
-                  <p className="text-xs text-destructive">
+                  <p className="text-sm text-destructive">
                     {resolveError(form.formState.errors.sellingPrice.message)}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Live Expected Profit Preview */}
-            <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2.5">
+            {/* Live Expected Profit Banner */}
+            <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-4 py-3">
               <span className="text-sm font-medium">
                 {t("foodItems.fields.expectedProfit")}
               </span>
               <span
-                className={`text-base font-bold tabular-nums ${
+                className={cn(
+                  "text-lg font-bold tabular-nums",
                   liveExpectedProfit >= 0
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-rose-600 dark:text-rose-400"
-                }`}
+                )}
               >
+                {liveExpectedProfit > 0 ? "+" : ""}
                 {formatCurrency(liveExpectedProfit, sym)}
               </span>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="food-desc">
-                {t("foodItems.fields.description")} ({t("common.optional")})
+            {/* Availability Switch */}
+            <div className="flex items-center justify-between rounded-xl border p-3.5">
+              <Label htmlFor="food-avail-switch" className="text-sm font-medium">
+                {t("foodItems.fields.status")}
               </Label>
-              <Textarea
-                id="food-desc"
-                placeholder={t("foodItems.fields.descriptionPlaceholder")}
-                {...form.register("description")}
-              />
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {form.watch("status") === "AVAILABLE"
+                    ? t("foodItems.available")
+                    : t("foodItems.unavailable")}
+                </span>
+                <Switch
+                  id="food-avail-switch"
+                  checked={form.watch("status") === "AVAILABLE"}
+                  onCheckedChange={(checked) =>
+                    form.setValue(
+                      "status",
+                      checked ? "AVAILABLE" : "UNAVAILABLE"
+                    )
+                  }
+                />
+              </div>
             </div>
 
-            {/* Image Upload */}
+            {/* Optional Image */}
             <div className="space-y-2">
               <Label>
                 {t("foodItems.fields.image")} ({t("common.optional")})
@@ -631,7 +661,7 @@ export function FoodItemsPage() {
                     <img
                       src={imagePreview}
                       alt="Preview"
-                      className="h-16 w-16 rounded-lg object-cover border"
+                      className="h-16 w-16 rounded-xl object-cover border"
                     />
                     <button
                       type="button"
@@ -640,15 +670,15 @@ export function FoodItemsPage() {
                         setImagePreview(null);
                         setRemoveImageFlag(true);
                       }}
-                      className="absolute -right-2 -top-2 rounded-full bg-destructive p-1 text-destructive-foreground shadow"
+                      className="absolute -right-2 -top-2 rounded-full bg-destructive p-1.5 text-destructive-foreground shadow"
                       title={t("foodItems.fields.removeImage")}
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ) : null}
 
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs font-medium hover:bg-muted/50">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed px-4 min-h-[44px] text-sm font-medium hover:bg-muted/50">
                   <ImagePlus className="h-4 w-4 text-primary" />
                   <span>
                     {imagePreview
@@ -665,6 +695,18 @@ export function FoodItemsPage() {
               </div>
             </div>
 
+            {/* Optional Description */}
+            <div className="space-y-1.5">
+              <Label htmlFor="food-desc">
+                {t("foodItems.fields.description")} ({t("common.optional")})
+              </Label>
+              <Textarea
+                id="food-desc"
+                placeholder={t("foodItems.fields.descriptionPlaceholder")}
+                {...form.register("description")}
+              />
+            </div>
+
             <DialogFooter>
               <Button
                 type="button"
@@ -673,7 +715,7 @@ export function FoodItemsPage() {
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" size="lg" disabled={submitting}>
                 {submitting ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>
@@ -681,7 +723,6 @@ export function FoodItemsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {

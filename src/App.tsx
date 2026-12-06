@@ -10,6 +10,7 @@ import { ExpensesPage } from "@/pages/ExpensesPage";
 import { TransactionHistoryPage } from "@/pages/TransactionHistoryPage";
 import { MonthlyReportPage } from "@/pages/MonthlyReportPage";
 import { YearlyReportPage } from "@/pages/YearlyReportPage";
+import { ReportsPage } from "@/pages/ReportsPage";
 import { MenuManagementPage } from "@/pages/MenuManagementPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 
@@ -25,6 +26,7 @@ export function App() {
               <Route path="/food-items" element={<FoodItemsPage />} />
               <Route path="/expenses" element={<ExpensesPage />} />
               <Route path="/transactions" element={<TransactionHistoryPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/reports/monthly" element={<MonthlyReportPage />} />
               <Route path="/reports/yearly" element={<YearlyReportPage />} />
               <Route path="/menu" element={<MenuManagementPage />} />

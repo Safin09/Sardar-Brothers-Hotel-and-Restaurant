@@ -204,10 +204,12 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+        <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
           {t("settings.title")}
         </h2>
-        <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
+        <p className="text-sm sm:text-base text-muted-foreground">
+          {t("settings.subtitle")}
+        </p>
       </div>
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
@@ -283,7 +285,7 @@ export function SettingsPage() {
                     </div>
                   )}
 
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs font-medium hover:bg-muted/50">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed px-4 min-h-[44px] text-sm font-medium hover:bg-muted/50">
                     <Upload className="h-4 w-4 text-primary" />
                     <span>{t("settings.fields.uploadLogo")}</span>
                     <input
@@ -386,8 +388,8 @@ export function SettingsPage() {
               </div>
 
               <div className="pt-2">
-                <Button type="submit" disabled={saving}>
-                  <Save className="h-4 w-4" />
+                <Button type="submit" size="lg" disabled={saving} className="w-full sm:w-auto">
+                  <Save className="h-5 w-5" />
                   {saving ? t("common.saving") : t("settings.saveSettings")}
                 </Button>
               </div>
@@ -408,7 +410,7 @@ export function SettingsPage() {
             <CardDescription>{t("settings.demoSectionDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <div className="rounded-xl border bg-muted/40 p-3.5 text-sm">
               {settings.hasDemoData && settings.demoCounts ? (
                 <p>
                   {t("settings.demoActiveCount", {

@@ -13,6 +13,7 @@ import {
   Download,
   Info,
   RotateCcw,
+  CalendarDays,
 } from "lucide-react";
 import {
   EXPENSE_CATEGORIES,
@@ -51,14 +52,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { toast } from "sonner";
@@ -67,7 +60,7 @@ const expenseFormSchema = z.object({
   title: z.string().trim().min(1, "expenses.validation.titleRequired").max(140),
   category: z.enum(EXPENSE_CATEGORIES as [ExpenseCategory, ...ExpenseCategory[]]),
   amount: z.coerce
-    .number()
+    .number({ invalid_type_error: "expenses.validation.amountPositive" })
     .positive("expenses.validation.amountPositive")
     .max(100000000),
   date: z.string().min(1, "expenses.validation.dateRequired"),
@@ -84,6 +77,7 @@ export function ExpensesPage() {
 
   const [expenses, setExpenses] = useState<ExpenseDTO[]>([]);
   const [totalAmount, setTotalAmount] = useState(0);
+  const [todayTotal, setTodayTotal] = useState(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState<
     Array<{ category: ExpenseCategory; amount: number }>
   >([]);
@@ -128,18 +122,28 @@ export function ExpensesPage() {
         params.set("month", monthFilter);
       }
 
-      const res = await apiRequest<{
-        items: ExpenseDTO[];
-        totalAmount: number;
-        count: number;
-        categoryBreakdown: Array<{ category: ExpenseCategory; amount: number }>;
-      }>(`/api/expenses?${params.toString()}`);
+      const todayStr = getTodayDhakaClient();
+      const [res, todayRes] = await Promise.all([
+        apiRequest<{
+          items: ExpenseDTO[];
+          totalAmount: number;
+          count: number;
+          categoryBreakdown: Array<{
+            category: ExpenseCategory;
+            amount: number;
+          }>;
+        }>(`/api/expenses?${params.toString()}`),
+        apiRequest<{ totalAmount: number }>(`/api/expenses?date=${todayStr}`),
+      ]);
 
       setExpenses(res.items);
       setTotalAmount(res.totalAmount);
       setCategoryBreakdown(res.categoryBreakdown);
+      setTodayTotal(todayRes.totalAmount);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -192,7 +196,9 @@ export function ExpensesPage() {
       await fetchExpenses();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -210,7 +216,9 @@ export function ExpensesPage() {
       await fetchExpenses();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setDeleting(false);
     }
@@ -229,7 +237,9 @@ export function ExpensesPage() {
         "expenses-export.csv"
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     }
   };
 
@@ -238,36 +248,47 @@ export function ExpensesPage() {
     .sort((a, b) => b.amount - a.amount)[0];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
+      {/* Header & Big CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
             {t("expenses.title")}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             {t("expenses.subtitle")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCsv}>
+          <Button variant="outline" onClick={handleExportCsv}>
             <Download className="h-4 w-4" />
             {t("common.exportCsv")}
           </Button>
-          <Button onClick={openAddDialog} size="sm">
-            <Plus className="h-4 w-4" />
+          <Button
+            size="lg"
+            onClick={openAddDialog}
+            data-testid="add-expense-btn"
+            className="h-12 text-base font-semibold shadow-sm flex-1 sm:flex-initial"
+          >
+            <Plus className="h-5 w-5" />
             {t("expenses.addExpense")}
           </Button>
         </div>
       </div>
 
-      {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      {/* Prominent Summary KPIs including Today's Total Expenses */}
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard
+          title={t("expenses.todayExpensesTitle")}
+          value={formatCurrency(todayTotal, sym)}
+          icon={CalendarDays}
+          tone="rose"
+        />
         <MetricCard
           title={t("expenses.totalFilteredExpenses")}
           value={formatCurrency(totalAmount, sym)}
           icon={Wallet}
-          tone="rose"
+          tone="amber"
         />
         <MetricCard
           title={t("expenses.expenseCount")}
@@ -280,13 +301,13 @@ export function ExpensesPage() {
           value={topCat ? t(`expenses.categories.${topCat.category}`) : "—"}
           subtext={topCat ? formatCurrency(topCat.amount, sym) : undefined}
           icon={PieChart}
-          tone="amber"
+          tone="indigo"
         />
       </div>
 
-      {/* Double counting notice */}
-      <div className="flex items-start gap-2.5 rounded-xl border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-        <Info className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+      {/* Friendly Tip Banner */}
+      <div className="flex items-start gap-2.5 rounded-2xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+        <Info className="h-4 w-4 shrink-0 text-primary mt-1" />
         <span>{t("expenses.doubleCountNotice")}</span>
       </div>
 
@@ -295,12 +316,12 @@ export function ExpensesPage() {
         <CardContent className="p-4">
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="relative sm:col-span-4">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("expenses.searchPlaceholder")}
-                className="pl-9"
+                className="pl-10"
               />
             </div>
 
@@ -378,90 +399,92 @@ export function ExpensesPage() {
         </CardContent>
       </Card>
 
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {!loading && expenses.length === 0 ? (
-            <div className="p-6">
-              <EmptyState
-                icon={Wallet}
-                title={t("common.noData")}
-                action={
-                  <Button onClick={openAddDialog}>
-                    <Plus className="h-4 w-4" />
-                    {t("expenses.addExpense")}
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("common.date")}</TableHead>
-                  <TableHead>{t("expenses.fields.title")}</TableHead>
-                  <TableHead>{t("expenses.fields.category")}</TableHead>
-                  <TableHead>{t("common.notes")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("expenses.fields.amount")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("common.actions")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {expenses.map((exp) => (
-                  <TableRow key={exp.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {formatDisplayDate(exp.date, settings.dateFormat, language)}
-                    </TableCell>
-                    <TableCell className="font-medium">{exp.title}</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {t(`expenses.categories.${exp.category}`)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground max-w-[260px] truncate">
-                      {exp.notes || "—"}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                      {formatCurrency(exp.amount, sym)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(exp)}
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteTarget(exp)}
-                          title={t("common.delete")}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {/* Easy-to-Read Expense Cards List */}
+      {!loading && expenses.length === 0 ? (
+        <EmptyState
+          icon={Wallet}
+          title={t("expenses.emptyTitle")}
+          description={t("expenses.emptyDesc")}
+          action={
+            <Button size="lg" onClick={openAddDialog}>
+              <Plus className="h-5 w-5" />
+              {t("expenses.addExpense")}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          <h3 className="text-base sm:text-lg font-semibold px-1">
+            {t("expenses.recentExpensesTitle")}
+          </h3>
 
-      {/* Add / Edit Dialog */}
+          <div className="grid gap-3 md:grid-cols-2">
+            {expenses.map((exp) => (
+              <Card key={exp.id}>
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <h4 className="text-base sm:text-lg font-bold leading-snug break-words">
+                        {exp.title}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                        <Badge variant="secondary">
+                          {t(`expenses.categories.${exp.category}`)}
+                        </Badge>
+                        <span className="text-muted-foreground">
+                          {formatDisplayDate(
+                            exp.date,
+                            settings.dateFormat,
+                            language
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className="text-lg sm:text-xl font-bold tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+                      {formatCurrency(exp.amount, sym)}
+                    </span>
+                  </div>
+
+                  {exp.notes && (
+                    <p className="text-sm text-muted-foreground bg-muted/40 rounded-xl px-3 py-2">
+                      {exp.notes}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditDialog(exp)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span>{t("common.edit")}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteTarget(exp)}
+                      className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>{t("common.delete")}</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Simple Add / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="text-xl">
               {editingExpense
                 ? t("expenses.editExpense")
                 : t("expenses.addExpense")}
@@ -476,7 +499,7 @@ export function ExpensesPage() {
                 {...form.register("title")}
               />
               {form.formState.errors.title && (
-                <p className="text-xs text-destructive">
+                <p className="text-sm text-destructive">
                   {t(form.formState.errors.title.message ?? "")}
                 </p>
               )}
@@ -508,7 +531,7 @@ export function ExpensesPage() {
                 <Label htmlFor="exp-date">{t("expenses.fields.date")}</Label>
                 <Input id="exp-date" type="date" {...form.register("date")} />
                 {form.formState.errors.date && (
-                  <p className="text-xs text-destructive">
+                  <p className="text-sm text-destructive">
                     {t(form.formState.errors.date.message ?? "")}
                   </p>
                 )}
@@ -520,12 +543,14 @@ export function ExpensesPage() {
               <Input
                 id="exp-amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
+                placeholder={t("expenses.fields.amountPlaceholder")}
                 {...form.register("amount")}
               />
               {form.formState.errors.amount && (
-                <p className="text-xs text-destructive">
+                <p className="text-sm text-destructive">
                   {t(form.formState.errors.amount.message ?? "")}
                 </p>
               )}
@@ -550,7 +575,7 @@ export function ExpensesPage() {
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" size="lg" disabled={submitting}>
                 {submitting ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>

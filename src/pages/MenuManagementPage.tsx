@@ -80,7 +80,9 @@ export function MenuManagementPage() {
         setNotes(res.menu.notes ?? "");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -124,7 +126,9 @@ export function MenuManagementPage() {
       if (fileInputRef.current) fileInputRef.current.value = "";
       toast.success(t("menu.uploadedSuccess"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setUploading(false);
     }
@@ -139,7 +143,9 @@ export function MenuManagementPage() {
       setDeleteDialogOpen(false);
       toast.success(t("menu.deletedSuccess"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setDeleting(false);
     }
@@ -148,27 +154,158 @@ export function MenuManagementPage() {
   const isPdf = menu?.mimeType === "application/pdf";
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
       <div>
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+        <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
           {t("menu.title")}
         </h2>
-        <p className="text-sm text-muted-foreground">{t("menu.subtitle")}</p>
+        <p className="text-sm sm:text-base text-muted-foreground">
+          {t("menu.subtitle")}
+        </p>
       </div>
 
-      {/* Independent behavior notice */}
-      <div className="flex items-start gap-2.5 rounded-xl border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+      <div className="flex items-start gap-2.5 rounded-2xl border bg-muted/40 px-4 py-3 text-xs sm:text-sm text-muted-foreground">
         <Info className="h-4 w-4 shrink-0 text-primary mt-0.5" />
         <span>{t("menu.independentNote")}</span>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
+        {/* Large Menu Preview First on Mobile so Owner Sees Menu Immediately */}
+        <Card className="lg:col-span-8 lg:order-2">
+          <CardHeader className="space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl truncate">
+                  {menu ? (
+                    isPdf ? (
+                      <FileText className="h-5 w-5 text-rose-500 shrink-0" />
+                    ) : (
+                      <ImageIcon className="h-5 w-5 text-emerald-500 shrink-0" />
+                    )
+                  ) : (
+                    <BookOpen className="h-5 w-5 text-primary shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {menu ? menu.title : t("menu.currentMenuTitle")}
+                  </span>
+                </CardTitle>
+                {menu?.notes && (
+                  <CardDescription className="mt-1">{menu.notes}</CardDescription>
+                )}
+              </div>
+
+              {menu && !isPdf && (
+                <div className="inline-flex items-center rounded-xl border p-1 self-start">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut className="h-4 w-4" />
+                  </Button>
+                  <span className="px-2.5 text-sm font-medium tabular-nums">
+                    {Math.round(imageZoom * 100)}%
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    onClick={() => setImageZoom((z) => Math.min(2.5, z + 0.25))}
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {menu && (
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                <Button variant="default" asChild className="w-full sm:w-auto">
+                  <a href={menu.fileUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-4 w-4" />
+                    {t("menu.openNewTab")}
+                  </a>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => setFullscreenOpen(true)}
+                  className="w-full sm:w-auto"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                  {t("menu.fullscreenPreview")}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void downloadFileFromApi(menu.fileUrl, menu.originalName)
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  <Download className="h-4 w-4" />
+                  {t("menu.downloadButton")}
+                </Button>
+
+                <Button
+                  variant="destructive"
+                  onClick={() => setDeleteDialogOpen(true)}
+                  className="w-full sm:w-auto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t("menu.deleteButton")}
+                </Button>
+              </div>
+            )}
+          </CardHeader>
+
+          <CardContent>
+            {!loading && !menu ? (
+              <EmptyState
+                icon={BookOpen}
+                title={t("menu.noMenuTitle")}
+                description={t("menu.noMenuDesc")}
+              />
+            ) : menu ? (
+              isPdf ? (
+                <div className="overflow-hidden rounded-2xl border bg-muted/30">
+                  <iframe
+                    src={menu.fileUrl}
+                    title={menu.title}
+                    className="h-[440px] sm:h-[640px] w-full"
+                  />
+                </div>
+              ) : (
+                <div className="flex max-h-[680px] items-start justify-center overflow-auto rounded-2xl border bg-muted/30 p-3 sm:p-4">
+                  <img
+                    src={menu.fileUrl}
+                    alt={menu.title}
+                    style={{
+                      transform: `scale(${imageZoom})`,
+                      transformOrigin: "top center",
+                    }}
+                    className="max-w-full rounded-xl shadow-md transition-transform"
+                  />
+                </div>
+              )
+            ) : null}
+          </CardContent>
+        </Card>
+
         {/* Upload / Replace Card */}
-        <Card className="lg:col-span-4 h-fit">
+        <Card className="lg:col-span-4 lg:order-1 h-fit">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Upload className="h-4 w-4 text-primary" />
+            <CardTitle className="flex items-center gap-2 text-lg">
+              {menu ? (
+                <RefreshCw className="h-5 w-5 text-primary" />
+              ) : (
+                <Upload className="h-5 w-5 text-primary" />
+              )}
               {menu ? t("menu.replaceButton") : t("menu.uploadCardTitle")}
             </CardTitle>
             <CardDescription>{t("menu.uploadCardSubtitle")}</CardDescription>
@@ -188,7 +325,7 @@ export function MenuManagementPage() {
                 }}
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+                  "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors",
                   dragActive
                     ? "border-primary bg-primary/5"
                     : "border-border hover:border-primary/60 hover:bg-muted/40"
@@ -197,7 +334,9 @@ export function MenuManagementPage() {
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Upload className="h-6 w-6" />
                 </div>
-                <p className="text-sm font-medium">{t("menu.dropzoneTitle")}</p>
+                <p className="text-sm sm:text-base font-medium">
+                  {t("menu.dropzoneTitle")}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("menu.dropzoneHint")}
                 </p>
@@ -237,15 +376,27 @@ export function MenuManagementPage() {
                 />
               </div>
 
+              {uploading && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-primary">
+                    {t("menu.uploadingProgress")}
+                  </p>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
+                  </div>
+                </div>
+              )}
+
               <Button
                 type="submit"
+                size="lg"
                 className="w-full"
                 disabled={!selectedFile || uploading}
               >
                 {menu ? (
-                  <RefreshCw className="h-4 w-4" />
+                  <RefreshCw className="h-5 w-5" />
                 ) : (
-                  <Upload className="h-4 w-4" />
+                  <Upload className="h-5 w-5" />
                 )}
                 {uploading
                   ? t("common.saving")
@@ -256,20 +407,24 @@ export function MenuManagementPage() {
             </form>
 
             {menu && (
-              <div className="mt-6 space-y-2 border-t pt-4 text-xs">
-                <p className="font-semibold text-sm">{t("menu.fileInfo")}</p>
+              <div className="mt-5 space-y-2 border-t pt-4 text-xs sm:text-sm">
+                <p className="font-semibold">{t("menu.fileInfo")}</p>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">
                     {t("menu.fileName")}:
                   </span>
-                  <span className="font-medium truncate">{menu.originalName}</span>
+                  <span className="font-medium truncate">
+                    {menu.originalName}
+                  </span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">
                     {t("menu.fileType")}:
                   </span>
                   <Badge variant="outline">
-                    {isPdf ? "PDF" : menu.mimeType.replace("image/", "").toUpperCase()}
+                    {isPdf
+                      ? "PDF"
+                      : menu.mimeType.replace("image/", "").toUpperCase()}
                   </Badge>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -294,145 +449,16 @@ export function MenuManagementPage() {
             )}
           </CardContent>
         </Card>
-
-        {/* Menu Preview Card */}
-        <Card className="lg:col-span-8">
-          <CardHeader>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <CardTitle className="flex items-center gap-2 truncate">
-                  {menu ? (
-                    isPdf ? (
-                      <FileText className="h-5 w-5 text-rose-500 shrink-0" />
-                    ) : (
-                      <ImageIcon className="h-5 w-5 text-emerald-500 shrink-0" />
-                    )
-                  ) : (
-                    <BookOpen className="h-5 w-5 text-primary shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {menu ? menu.title : t("menu.currentMenuTitle")}
-                  </span>
-                </CardTitle>
-                {menu?.notes && (
-                  <CardDescription className="mt-1">{menu.notes}</CardDescription>
-                )}
-              </div>
-
-              {menu && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isPdf && (
-                    <div className="inline-flex items-center rounded-lg border p-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() =>
-                          setImageZoom((z) => Math.max(0.5, z - 0.25))
-                        }
-                      >
-                        <ZoomOut className="h-3.5 w-3.5" />
-                      </Button>
-                      <span className="px-2 text-xs tabular-nums">
-                        {Math.round(imageZoom * 100)}%
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() =>
-                          setImageZoom((z) => Math.min(2.5, z + 0.25))
-                        }
-                      >
-                        <ZoomIn className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  )}
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setFullscreenOpen(true)}
-                  >
-                    <Maximize2 className="h-4 w-4" />
-                    {t("menu.fullscreenPreview")}
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void downloadFileFromApi(menu.fileUrl, menu.originalName)
-                    }
-                  >
-                    <Download className="h-4 w-4" />
-                    {t("menu.downloadButton")}
-                  </Button>
-
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={menu.fileUrl} target="_blank" rel="noreferrer">
-                      <ExternalLink className="h-4 w-4" />
-                      {t("menu.openNewTab")}
-                    </a>
-                  </Button>
-
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setDeleteDialogOpen(true)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {t("menu.deleteButton")}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </CardHeader>
-
-          <CardContent>
-            {!loading && !menu ? (
-              <EmptyState
-                icon={BookOpen}
-                title={t("menu.noMenuTitle")}
-                description={t("menu.noMenuDesc")}
-              />
-            ) : menu ? (
-              isPdf ? (
-                <div className="overflow-hidden rounded-xl border bg-muted/30">
-                  <iframe
-                    src={menu.fileUrl}
-                    title={menu.title}
-                    className="h-[640px] w-full"
-                  />
-                </div>
-              ) : (
-                <div className="flex max-h-[680px] items-start justify-center overflow-auto rounded-xl border bg-muted/30 p-4">
-                  <img
-                    src={menu.fileUrl}
-                    alt={menu.title}
-                    style={{
-                      transform: `scale(${imageZoom})`,
-                      transformOrigin: "top center",
-                    }}
-                    className="max-w-full rounded-lg shadow-md transition-transform"
-                  />
-                </div>
-              )
-            ) : null}
-          </CardContent>
-        </Card>
       </div>
 
       {/* Fullscreen Preview Dialog */}
       <Dialog open={fullscreenOpen} onOpenChange={setFullscreenOpen}>
-        <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col">
+        <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col rounded-2xl">
           <DialogHeader>
             <DialogTitle>{menu?.title ?? t("menu.title")}</DialogTitle>
           </DialogHeader>
           {menu && (
-            <div className="flex-1 overflow-auto rounded-lg border bg-muted/20">
+            <div className="flex-1 overflow-auto rounded-xl border bg-muted/20">
               {isPdf ? (
                 <iframe
                   src={menu.fileUrl}
@@ -453,7 +479,6 @@ export function MenuManagementPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}

@@ -10,6 +10,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import type { DailyEntryDTO, FinancialTotals } from "@shared/types";
 import { apiRequest, downloadFileFromApi } from "@/lib/api";
@@ -53,6 +55,7 @@ import {
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export function TransactionHistoryPage() {
@@ -130,7 +133,9 @@ export function TransactionHistoryPage() {
       setTotals(res.totals);
       setPagination(res.pagination);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -193,7 +198,9 @@ export function TransactionHistoryPage() {
       await fetchHistory();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -211,7 +218,9 @@ export function TransactionHistoryPage() {
       await fetchHistory();
       await refreshSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setDeleting(false);
     }
@@ -232,23 +241,25 @@ export function TransactionHistoryPage() {
         "transactions-export.csv"
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
             {t("transactions.title")}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             {t("transactions.subtitle")}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleExportCsv}>
+        <Button variant="outline" onClick={handleExportCsv}>
           <Download className="h-4 w-4" />
           {t("common.exportCsv")}
         </Button>
@@ -259,7 +270,7 @@ export function TransactionHistoryPage() {
         <CardContent className="p-4">
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="relative sm:col-span-4">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => {
@@ -267,7 +278,7 @@ export function TransactionHistoryPage() {
                   setPage(1);
                 }}
                 placeholder={t("transactions.searchPlaceholder")}
-                className="pl-9"
+                className="pl-10"
               />
             </div>
 
@@ -352,53 +363,44 @@ export function TransactionHistoryPage() {
 
       {/* Filtered Totals Strip */}
       {totals && (
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-5">
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground">
-                {t("dailySales.summary.producedQty")}
+            <CardContent className="p-3.5 sm:p-4">
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                {t("dailySales.summary.producedQty")} / {t("dailySales.summary.soldQty")}
               </p>
-              <p className="text-lg font-bold tabular-nums">
-                {formatNumber(totals.totalProducedQuantity)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground">
-                {t("dailySales.summary.soldQty")}
-              </p>
-              <p className="text-lg font-bold tabular-nums">
+              <p className="text-lg sm:text-xl font-bold tabular-nums mt-0.5">
+                {formatNumber(totals.totalProducedQuantity)} /{" "}
                 {formatNumber(totals.totalSoldQuantity)}
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground">
+            <CardContent className="p-3.5 sm:p-4">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 {t("dailySales.summary.totalProductionCost")}
               </p>
-              <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">
+              <p className="text-lg sm:text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
                 {formatCurrency(totals.totalProductionCost, sym)}
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground">
+            <CardContent className="p-3.5 sm:p-4">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 {t("dailySales.summary.totalSalesRevenue")}
               </p>
-              <p className="text-lg font-bold tabular-nums text-sky-600 dark:text-sky-400">
+              <p className="text-lg sm:text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400 mt-0.5">
                 {formatCurrency(totals.totalRevenue, sym)}
               </p>
             </CardContent>
           </Card>
-          <Card className="col-span-2 sm:col-span-1">
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground">
+          <Card>
+            <CardContent className="p-3.5 sm:p-4">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 {t("dailySales.summary.grossProfit")}
               </p>
-              <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <p className="text-lg sm:text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
                 {formatCurrency(totals.grossProfit, sym)}
               </p>
             </CardContent>
@@ -406,137 +408,245 @@ export function TransactionHistoryPage() {
         </div>
       )}
 
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {!loading && items.length === 0 ? (
-            <div className="p-6">
-              <EmptyState icon={History} title={t("common.noData")} />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("common.date")}</TableHead>
-                  <TableHead>{t("dailySales.foodItem")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.producedQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.soldQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.unsoldQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.unitCost")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.unitPrice")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.totalSalesRevenue")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.grossProfit")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("common.actions")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {formatDisplayDate(entry.date, settings.dateFormat, language)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-semibold flex items-center gap-1.5 flex-wrap">
-                        <span>{entry.itemNameSnapshot}</span>
+      {/* Empty State or Responsive Cards (Mobile) + Table (Desktop) */}
+      {!loading && items.length === 0 ? (
+        <EmptyState icon={History} title={t("common.noData")} />
+      ) : (
+        <>
+          {/* Mobile & Tablet Cards (< md) */}
+          <div className="grid gap-3 md:hidden">
+            {items.map((entry) => (
+              <Card key={entry.id}>
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-base font-bold">
+                          {entry.itemNameSnapshot}
+                        </h3>
                         {entry.batchLabel && (
-                          <Badge variant="outline" className="text-[10px]">
-                            {entry.batchLabel}
-                          </Badge>
+                          <Badge variant="outline">{entry.batchLabel}</Badge>
                         )}
                         {entry.allowOversellOverride && (
-                          <Badge variant="warning" className="text-[10px]">
+                          <Badge variant="warning">
                             {t("transactions.oversellBadge")}
                           </Badge>
                         )}
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {entry.categorySnapshot}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(entry.producedQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {formatNumber(entry.soldQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {formatNumber(entry.unsoldQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(entry.unitProductionCost, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(entry.unitSellingPrice, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {formatCurrency(entry.totalRevenue, sym)}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right tabular-nums font-semibold ${
-                        entry.grossProfit >= 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {formatDisplayDate(
+                          entry.date,
+                          settings.dateFormat,
+                          language
+                        )}{" "}
+                        · {entry.categorySnapshot}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/35 p-2.5 text-center text-xs">
+                    <div>
+                      <p className="text-muted-foreground">
+                        {t("dailySales.summary.producedQty")} /{" "}
+                        {t("dailySales.summary.soldQty")}
+                      </p>
+                      <p className="text-sm font-bold tabular-nums mt-0.5">
+                        {entry.producedQuantity} / {entry.soldQuantity}
+                      </p>
+                    </div>
+                    <div className="border-x px-1">
+                      <p className="text-muted-foreground">
+                        {t("dailySales.revenueLabel")}
+                      </p>
+                      <p className="text-sm font-bold tabular-nums text-sky-700 dark:text-sky-300 mt-0.5">
+                        {formatCurrency(entry.totalRevenue, sym)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">
+                        {t("dailySales.profitLabel")}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-sm font-bold tabular-nums mt-0.5 flex items-center justify-center gap-0.5",
+                          entry.grossProfit >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        )}
+                      >
+                        {entry.grossProfit >= 0 ? (
+                          <TrendingUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <TrendingDown className="h-3.5 w-3.5" />
+                        )}
+                        <span>{formatCurrency(entry.grossProfit, sym)}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setViewTarget(entry)}
                     >
-                      {formatCurrency(entry.grossProfit, sym)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setViewTarget(entry)}
-                          title={t("common.view")}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEdit(entry)}
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteTarget(entry)}
-                          title={t("common.delete")}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                      <Eye className="h-4 w-4" />
+                      <span>{t("common.view")}</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEdit(entry)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span>{t("common.edit")}</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteTarget(entry)}
+                      className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>{t("common.delete")}</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop Table (md+) */}
+          <Card className="hidden md:block">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("common.date")}</TableHead>
+                    <TableHead>{t("dailySales.foodItem")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.summary.producedQty")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.summary.soldQty")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.remainingQty")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.unitCost")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.unitPrice")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.revenueLabel")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dailySales.profitLabel")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("common.actions")}
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {items.map((entry) => (
+                    <TableRow key={entry.id}>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                        {formatDisplayDate(
+                          entry.date,
+                          settings.dateFormat,
+                          language
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-semibold flex items-center gap-1.5 flex-wrap">
+                          <span>{entry.itemNameSnapshot}</span>
+                          {entry.batchLabel && (
+                            <Badge variant="outline" className="text-[10px]">
+                              {entry.batchLabel}
+                            </Badge>
+                          )}
+                          {entry.allowOversellOverride && (
+                            <Badge variant="warning" className="text-[10px]">
+                              {t("transactions.oversellBadge")}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {entry.categorySnapshot}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(entry.producedQuantity)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
+                        {formatNumber(entry.soldQuantity)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {formatNumber(entry.unsoldQuantity)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(entry.unitProductionCost, sym)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(entry.unitSellingPrice, sym)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
+                        {formatCurrency(entry.totalRevenue, sym)}
+                      </TableCell>
+                      <TableCell
+                        className={`text-right tabular-nums font-semibold ${
+                          entry.grossProfit >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {formatCurrency(entry.grossProfit, sym)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setViewTarget(entry)}
+                            title={t("common.view")}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEdit(entry)}
+                            title={t("common.edit")}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeleteTarget(entry)}
+                            title={t("common.delete")}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       {/* Pagination */}
       {pagination.totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             {t("common.showingPage", {
               page: pagination.page,
               totalPages: pagination.totalPages,
@@ -575,7 +685,7 @@ export function TransactionHistoryPage() {
           if (!open) setViewTarget(null);
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle>{t("transactions.detailsTitle")}</DialogTitle>
             <DialogDescription>
@@ -584,7 +694,7 @@ export function TransactionHistoryPage() {
           </DialogHeader>
           {viewTarget && (
             <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
+              <div className="flex items-center justify-between rounded-xl bg-muted/50 p-3.5">
                 <div>
                   <p className="font-bold text-base">
                     {viewTarget.itemNameSnapshot}
@@ -595,14 +705,18 @@ export function TransactionHistoryPage() {
                   </p>
                 </div>
                 <Badge variant="outline">
-                  {formatDisplayDate(viewTarget.date, settings.dateFormat, language)}
+                  {formatDisplayDate(
+                    viewTarget.date,
+                    settings.dateFormat,
+                    language
+                  )}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 rounded-lg border p-3 text-xs sm:text-sm">
+              <div className="grid grid-cols-2 gap-2.5 rounded-xl border p-3.5">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    {t("dailySales.producedQty")}:
+                    {t("dailySales.summary.producedQty")}:
                   </span>
                   <span className="font-semibold tabular-nums">
                     {formatNumber(viewTarget.producedQuantity)}
@@ -610,7 +724,7 @@ export function TransactionHistoryPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    {t("dailySales.soldQty")}:
+                    {t("dailySales.summary.soldQty")}:
                   </span>
                   <span className="font-semibold tabular-nums">
                     {formatNumber(viewTarget.soldQuantity)}
@@ -618,7 +732,7 @@ export function TransactionHistoryPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    {t("dailySales.unsoldQty")}:
+                    {t("dailySales.remainingQty")}:
                   </span>
                   <span className="font-semibold tabular-nums">
                     {formatNumber(viewTarget.unsoldQuantity)}
@@ -626,7 +740,7 @@ export function TransactionHistoryPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    {t("dailySales.discardedQty")}:
+                    {t("dailySales.summary.discardedQty")}:
                   </span>
                   <span className="font-semibold tabular-nums">
                     {formatNumber(viewTarget.discardedQuantity)}
@@ -650,7 +764,7 @@ export function TransactionHistoryPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-lg border p-3">
+              <div className="space-y-2 rounded-xl border p-3.5">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     {t("dailySales.summary.totalProductionCost")}
@@ -683,22 +797,10 @@ export function TransactionHistoryPage() {
                     {formatCurrency(viewTarget.grossProfit, sym)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{t("dailySales.summary.unsoldInventoryValue")}</span>
-                  <span className="tabular-nums">
-                    {formatCurrency(viewTarget.remainingUnsoldValue, sym)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{t("dailySales.summary.wastageValue")}</span>
-                  <span className="tabular-nums">
-                    {formatCurrency(viewTarget.wastageCost, sym)}
-                  </span>
-                </div>
               </div>
 
               {viewTarget.notes && (
-                <div className="rounded-lg bg-muted/40 p-3 text-xs">
+                <div className="rounded-xl bg-muted/40 p-3 text-xs sm:text-sm">
                   <span className="font-semibold">{t("common.notes")}: </span>
                   {viewTarget.notes}
                 </div>
@@ -720,7 +822,7 @@ export function TransactionHistoryPage() {
           if (!open) setEditTarget(null);
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle>{t("transactions.editTitle")}</DialogTitle>
             <DialogDescription>
@@ -748,6 +850,7 @@ export function TransactionHistoryPage() {
                 <Label>{t("dailySales.producedQty")}</Label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   value={editProduced}
                   onChange={(e) =>
@@ -759,6 +862,7 @@ export function TransactionHistoryPage() {
                 <Label>{t("dailySales.soldQty")}</Label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   value={editSold}
                   onChange={(e) =>
@@ -770,6 +874,7 @@ export function TransactionHistoryPage() {
                 <Label>{t("dailySales.discardedQty")}</Label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   value={editDiscarded}
                   onChange={(e) =>
@@ -781,6 +886,7 @@ export function TransactionHistoryPage() {
                 <Label>{t("dailySales.unitCost")}</Label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step="0.01"
                   value={editCost}
@@ -793,6 +899,7 @@ export function TransactionHistoryPage() {
                 <Label>{t("dailySales.unitPrice")}</Label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step="0.01"
                   value={editPrice}
@@ -803,9 +910,9 @@ export function TransactionHistoryPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="flex items-center justify-between rounded-xl border p-3">
               <div className="flex items-center gap-2">
-                <Info className="h-4 w-4 text-muted-foreground" />
+                <Info className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div>
                   <p className="text-sm font-medium">
                     {t("dailySales.overrideLabel")}
@@ -837,7 +944,7 @@ export function TransactionHistoryPage() {
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={savingEdit}>
+              <Button type="submit" size="lg" disabled={savingEdit}>
                 {savingEdit ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>
@@ -855,7 +962,11 @@ export function TransactionHistoryPage() {
           id: deleteTarget?.id ?? "",
           name: deleteTarget?.itemNameSnapshot ?? "",
           date: deleteTarget
-            ? formatDisplayDate(deleteTarget.date, settings.dateFormat, language)
+            ? formatDisplayDate(
+                deleteTarget.date,
+                settings.dateFormat,
+                language
+              )
             : "",
         })}
         confirmLabel={t("common.delete")}

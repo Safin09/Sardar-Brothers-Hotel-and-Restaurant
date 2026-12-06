@@ -19,7 +19,7 @@ describe("Restaurant Management API End-to-End", () => {
       if (fs.existsSync(target)) fs.unlinkSync(target);
     }
 
-    execSync("npx.cmd prisma migrate deploy", {
+    execSync("node node_modules/prisma/build/index.js migrate deploy", {
       env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
       stdio: "pipe",
     });
@@ -266,5 +266,23 @@ describe("Restaurant Management API End-to-End", () => {
       "/api/food-items?search=Temporary%20Post-Backup"
     );
     expect(afterRestoreList.body.items).toHaveLength(0);
+  });
+
+  it("supports period report endpoint and CSV export for custom and preset ranges", async () => {
+    const periodRes = await request(app).get(
+      "/api/reports/period?preset=custom&from=2026-12-01&to=2026-12-02"
+    );
+    expect(periodRes.status).toBe(200);
+    expect(periodRes.body.totals.totalRevenue).toBe(2625);
+    expect(periodRes.body.totals.netProfit).toBe(700);
+
+    const weekRes = await request(app).get("/api/reports/period?preset=this_week");
+    expect(weekRes.status).toBe(200);
+
+    const csvRes = await request(app).get(
+      "/api/reports/period/csv?preset=custom&from=2026-12-01&to=2026-12-02"
+    );
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.text.startsWith("\uFEFF")).toBe(true);
   });
 });

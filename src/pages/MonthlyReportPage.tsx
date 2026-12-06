@@ -20,6 +20,7 @@ import {
   Factory,
   Banknote,
   TrendingUp,
+  TrendingDown,
   Wallet,
   Award,
   Receipt,
@@ -63,6 +64,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export function MonthlyReportPage() {
@@ -89,7 +91,9 @@ export function MonthlyReportPage() {
       );
       setReport(res);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -106,11 +110,14 @@ export function MonthlyReportPage() {
         `monthly-report-${year}-${String(month).padStart(2, "0")}.csv`
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     }
   };
 
   const totals = report?.totals;
+  const netProfit = totals?.netProfit ?? 0;
   const chartData = (report?.dailySeries ?? []).map((d) => ({
     ...d,
     label: formatShortAxisDate(d.date, language),
@@ -150,12 +157,12 @@ export function MonthlyReportPage() {
       </div>
 
       {/* Controls */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between no-print">
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between no-print">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <h2 className="text-[20px] sm:text-[24px] font-bold tracking-tight">
             {t("reports.monthlyTitle")}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             {t("reports.monthlySubtitle")}
           </p>
         </div>
@@ -193,11 +200,11 @@ export function MonthlyReportPage() {
             </SelectContent>
           </Select>
 
-          <Button variant="outline" size="sm" onClick={handleExportCsv}>
+          <Button variant="outline" onClick={handleExportCsv}>
             <Download className="h-4 w-4" />
             {t("common.exportCsv")}
           </Button>
-          <Button size="sm" onClick={() => window.print()}>
+          <Button onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             {t("common.printReport")}
           </Button>
@@ -205,27 +212,13 @@ export function MonthlyReportPage() {
       </div>
 
       {/* Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          title={t("reports.cards.totalProducedQty")}
-          value={`${formatNumber(totals?.totalProducedQuantity ?? 0)} ${t("common.units")}`}
-          subtext={`${t("reports.cards.totalSoldQty")}: ${formatNumber(totals?.totalSoldQuantity ?? 0)} · ${t("reports.cards.totalUnsoldQty")}: ${formatNumber(totals?.totalUnsoldQuantity ?? 0)}`}
-          icon={Package}
+          title={t("reports.cards.totalRevenue")}
+          value={formatCurrency(totals?.totalRevenue ?? 0, sym)}
+          subtext={`${t("reports.cards.totalSoldQty")}: ${formatNumber(totals?.totalSoldQuantity ?? 0)}`}
+          icon={Banknote}
           tone="blue"
-        />
-        <MetricCard
-          title={t("reports.cards.totalSoldQty")}
-          value={`${formatNumber(totals?.totalSoldQuantity ?? 0)} ${t("common.units")}`}
-          subtext={`${t("reports.cards.totalDiscardedQty")}: ${formatNumber(totals?.totalDiscardedQuantity ?? 0)}`}
-          icon={ShoppingBag}
-          tone="indigo"
-        />
-        <MetricCard
-          title={t("reports.cards.totalUnsoldQty")}
-          value={`${formatNumber(totals?.totalUnsoldQuantity ?? 0)} ${t("common.units")}`}
-          subtext={`${t("dailySales.summary.unsoldInventoryValue")}: ${formatCurrency(totals?.totalRemainingUnsoldValue ?? 0, sym)}`}
-          icon={PackageX}
-          tone="slate"
         />
         <MetricCard
           title={t("reports.cards.totalProductionCost")}
@@ -235,39 +228,101 @@ export function MonthlyReportPage() {
           tone="amber"
         />
         <MetricCard
-          title={t("reports.cards.totalRevenue")}
-          value={formatCurrency(totals?.totalRevenue ?? 0, sym)}
-          subtext={`${t("reports.cards.grossProfit")}: ${formatCurrency(totals?.grossProfit ?? 0, sym)}`}
-          icon={Banknote}
-          tone="emerald"
-        />
-        <MetricCard
-          title={t("reports.cards.costOfSoldItems")}
-          value={formatCurrency(totals?.totalCostOfSoldItems ?? 0, sym)}
-          icon={Receipt}
-          tone="amber"
-        />
-        <MetricCard
-          title={t("reports.cards.grossProfit")}
-          value={formatCurrency(totals?.grossProfit ?? 0, sym)}
-          icon={TrendingUp}
-          tone={(totals?.grossProfit ?? 0) >= 0 ? "emerald" : "rose"}
-        />
-        <MetricCard
           title={t("reports.cards.additionalExpenses")}
           value={formatCurrency(totals?.additionalExpenses ?? 0, sym)}
+          subtext={`${t("reports.cards.grossProfit")}: ${formatCurrency(totals?.grossProfit ?? 0, sym)}`}
           icon={Wallet}
           tone="rose"
         />
         <MetricCard
           title={t("reports.cards.netProfit")}
-          value={formatCurrency(totals?.netProfit ?? 0, sym)}
+          value={`${netProfit > 0 ? "+" : ""}${formatCurrency(netProfit, sym)}`}
+          statusIndicator={
+            <Badge
+              variant={
+                netProfit < 0
+                  ? "destructive"
+                  : netProfit > 0
+                    ? "success"
+                    : "secondary"
+              }
+            >
+              {netProfit < 0 ? (
+                <TrendingDown className="h-3.5 w-3.5" />
+              ) : (
+                <TrendingUp className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {netProfit < 0
+                  ? t("common.lossStatus")
+                  : t("common.profitStatus")}
+              </span>
+            </Badge>
+          }
           icon={Award}
-          tone={(totals?.netProfit ?? 0) >= 0 ? "emerald" : "rose"}
+          tone={netProfit < 0 ? "rose" : "emerald"}
           valueClassName={
-            (totals?.netProfit ?? 0) < 0 ? "text-rose-600" : undefined
+            netProfit < 0
+              ? "text-rose-600 dark:text-rose-400"
+              : "text-emerald-600 dark:text-emerald-400"
           }
         />
+      </div>
+
+      {/* Quantity Breakdown Cards */}
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-3.5 flex items-center gap-3">
+            <Package className="h-5 w-5 text-sky-600 shrink-0" />
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t("reports.cards.totalProducedQty")}
+              </p>
+              <p className="text-lg font-bold tabular-nums">
+                {formatNumber(totals?.totalProducedQuantity ?? 0)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5 flex items-center gap-3">
+            <ShoppingBag className="h-5 w-5 text-emerald-600 shrink-0" />
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t("reports.cards.totalSoldQty")}
+              </p>
+              <p className="text-lg font-bold tabular-nums">
+                {formatNumber(totals?.totalSoldQuantity ?? 0)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5 flex items-center gap-3">
+            <PackageX className="h-5 w-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t("reports.cards.totalUnsoldQty")}
+              </p>
+              <p className="text-lg font-bold tabular-nums">
+                {formatNumber(totals?.totalUnsoldQuantity ?? 0)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5 flex items-center gap-3">
+            <Receipt className="h-5 w-5 text-indigo-600 shrink-0" />
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t("reports.cards.costOfSoldItems")}
+              </p>
+              <p className="text-lg font-bold tabular-nums">
+                {formatCurrency(totals?.totalCostOfSoldItems ?? 0, sym)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Charts */}
@@ -284,7 +339,7 @@ export function MonthlyReportPage() {
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={52} />
                 <Tooltip
                   formatter={(value: number) => formatCurrency(value, sym)}
                   contentStyle={{
@@ -342,7 +397,7 @@ export function MonthlyReportPage() {
                 <BarChart data={report?.itemBreakdown ?? []}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                   <XAxis dataKey="itemName" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} width={52} />
                   <Tooltip
                     formatter={(value: number) => formatCurrency(value, sym)}
                     contentStyle={{
@@ -378,7 +433,7 @@ export function MonthlyReportPage() {
         </Card>
       </div>
 
-      {/* Item-wise Breakdown Table */}
+      {/* Item-wise Breakdown: Mobile Cards + Desktop/Print Table */}
       <Card className="print-break-avoid">
         <CardHeader>
           <CardTitle>{t("reports.itemBreakdownTitle")}</CardTitle>
@@ -389,101 +444,160 @@ export function MonthlyReportPage() {
               {t("reports.noSalesInPeriod")}
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("dailySales.foodItem")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.producedQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.soldQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.unsoldQty")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.totalSalesRevenue")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.totalProductionCost")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.costOfSoldItems")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dailySales.summary.grossProfit")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="grid gap-3 p-4 md:hidden">
                 {(report?.itemBreakdown ?? []).map((row) => (
-                  <TableRow key={row.key}>
-                    <TableCell>
-                      <div className="font-semibold">{row.itemName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {row.category}
+                  <div
+                    key={row.key}
+                    className="rounded-xl border p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-base">{row.itemName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.category}
+                        </p>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(row.totalProduced)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {formatNumber(row.totalSold)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {formatNumber(row.totalUnsold)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {formatCurrency(row.totalRevenue, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(row.totalProductionCost, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {formatCurrency(row.totalCostOfSoldItems, sym)}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right tabular-nums font-semibold ${
-                        row.grossProfit >= 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
-                      {formatCurrency(row.grossProfit, sym)}
-                    </TableCell>
-                  </TableRow>
+                      <span
+                        className={cn(
+                          "font-bold tabular-nums",
+                          row.grossProfit >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        )}
+                      >
+                        {formatCurrency(row.grossProfit, sym)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs text-center bg-muted/35 rounded-lg p-2">
+                      <div>
+                        <span className="text-muted-foreground block">
+                          {t("dailySales.summary.producedQty")} /{" "}
+                          {t("dailySales.summary.soldQty")}
+                        </span>
+                        <strong className="tabular-nums">
+                          {row.totalProduced} / {row.totalSold}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block">
+                          {t("reports.cards.totalProductionCost")}
+                        </span>
+                        <strong className="tabular-nums">
+                          {formatCurrency(row.totalProductionCost, sym)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block">
+                          {t("reports.cards.totalRevenue")}
+                        </span>
+                        <strong className="tabular-nums">
+                          {formatCurrency(row.totalRevenue, sym)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-              {totals && (
-                <TableFooter>
-                  <TableRow>
-                    <TableCell>{t("common.all")}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(totals.totalProducedQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(totals.totalSoldQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(totals.totalUnsoldQuantity)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(totals.totalRevenue, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(totals.totalProductionCost, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(totals.totalCostOfSoldItems, sym)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(totals.grossProfit, sym)}
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
-              )}
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("dailySales.foodItem")}</TableHead>
+                      <TableHead className="text-right">
+                        {t("dailySales.summary.producedQty")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("dailySales.summary.soldQty")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("dailySales.remainingQty")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.cards.totalRevenue")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.cards.totalProductionCost")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.cards.costOfSoldItems")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.cards.grossProfit")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(report?.itemBreakdown ?? []).map((row) => (
+                      <TableRow key={row.key}>
+                        <TableCell>
+                          <div className="font-semibold">{row.itemName}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {row.category}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.totalProduced)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums font-medium">
+                          {formatNumber(row.totalSold)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {formatNumber(row.totalUnsold)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums font-medium">
+                          {formatCurrency(row.totalRevenue, sym)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(row.totalProductionCost, sym)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {formatCurrency(row.totalCostOfSoldItems, sym)}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right tabular-nums font-semibold ${
+                            row.grossProfit >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {formatCurrency(row.grossProfit, sym)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  {totals && (
+                    <TableFooter>
+                      <TableRow>
+                        <TableCell>{t("common.all")}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(totals.totalProducedQuantity)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(totals.totalSoldQuantity)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(totals.totalUnsoldQuantity)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(totals.totalRevenue, sym)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(totals.totalProductionCost, sym)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(totals.totalCostOfSoldItems, sym)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(totals.grossProfit, sym)}
+                        </TableCell>
+                      </TableRow>
+                    </TableFooter>
+                  )}
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -503,7 +617,7 @@ export function MonthlyReportPage() {
               {report?.expenseBreakdown.map((item) => (
                 <div
                   key={item.category}
-                  className="flex items-center justify-between rounded-lg border p-3"
+                  className="flex items-center justify-between rounded-xl border p-3.5"
                 >
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary">
@@ -513,7 +627,7 @@ export function MonthlyReportPage() {
                       ({item.count})
                     </span>
                   </div>
-                  <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                  <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">
                     {formatCurrency(item.amount, sym)}
                   </span>
                 </div>

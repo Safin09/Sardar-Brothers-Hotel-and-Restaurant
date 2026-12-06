@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  LineChart,
-  Line,
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -16,16 +20,25 @@ import {
 import {
   ShoppingBag,
   Banknote,
-  Factory,
   TrendingUp,
-  PackageCheck,
-  CalendarDays,
-  BarChart2,
-  Award,
-  Info,
+  TrendingDown,
   Wallet,
+  CalendarDays,
+  Plus,
+  Factory,
+  FileBarChart2,
+  Package,
+  PackageCheck,
+  PackageX,
+  Trash2,
+  Minus,
 } from "lucide-react";
-import type { DashboardPreset, DashboardSummaryResponse } from "@shared/types";
+import {
+  EXPENSE_CATEGORIES,
+  type DashboardPreset,
+  type DashboardSummaryResponse,
+  type ExpenseCategory,
+} from "@shared/types";
 import { apiRequest } from "@/lib/api";
 import {
   formatCurrency,
@@ -38,27 +51,62 @@ import {
 import { useTranslation } from "@/i18n";
 import { useSettings } from "@/hooks/useSettings";
 import { MetricCard } from "@/components/MetricCard";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/EmptyState";
 import { toast } from "sonner";
 
 const PRESETS: DashboardPreset[] = [
   "today",
   "yesterday",
-  "last_7_days",
+  "this_week",
   "this_month",
   "last_month",
   "this_year",
   "custom",
 ];
 
+const quickExpenseSchema = z.object({
+  title: z.string().trim().min(1, "expenses.validation.titleRequired").max(140),
+  category: z.enum(EXPENSE_CATEGORIES as [ExpenseCategory, ...ExpenseCategory[]]),
+  amount: z.coerce
+    .number()
+    .positive("expenses.validation.amountPositive")
+    .max(100000000),
+  date: z.string().min(1, "expenses.validation.dateRequired"),
+  notes: z.string().max(500).optional(),
+});
+
+type QuickExpenseValues = z.infer<typeof quickExpenseSchema>;
+
 export function DashboardPage() {
   const { t, language } = useTranslation();
-  const { settings } = useSettings();
+  const { settings, refreshSettings } = useSettings();
   const sym = settings.currencySymbol || "৳";
 
   const [preset, setPreset] = useState<DashboardPreset>("today");
@@ -75,6 +123,20 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [savingExpense, setSavingExpense] = useState(false);
+
+  const expenseForm = useForm<QuickExpenseValues>({
+    resolver: zodResolver(quickExpenseSchema),
+    defaultValues: {
+      title: "",
+      category: "OTHER_EXPENSES",
+      amount: 0,
+      date: getTodayDhakaClient(),
+      notes: "",
+    },
+  });
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
@@ -88,93 +150,9 @@ export function DashboardPage() {
       );
       setData(res);
     } catch (err) {
-      const today = getTodayDhakaClient();
-      setData({
-        preset,
-        range: {
-          from: today,
-          to: today,
-          today,
-          month: new Date().getMonth() + 1,
-          year: new Date().getFullYear(),
-        },
-        periodTotals: {
-          totalProducedQuantity: 0,
-          totalSoldQuantity: 0,
-          totalUnsoldQuantity: 0,
-          totalDiscardedQuantity: 0,
-          totalRemainingUnsoldQuantity: 0,
-          totalProductionCost: 0,
-          totalRevenue: 0,
-          totalCostOfSoldItems: 0,
-          grossProfit: 0,
-          additionalExpenses: 0,
-          netProfit: 0,
-          totalWastageCost: 0,
-          totalRemainingUnsoldValue: 0,
-          totalUnsoldInventoryValue: 0,
-          entryCount: 0,
-          expenseCount: 0,
-        },
-        todayTotals: {
-          totalProducedQuantity: 0,
-          totalSoldQuantity: 0,
-          totalUnsoldQuantity: 0,
-          totalDiscardedQuantity: 0,
-          totalRemainingUnsoldQuantity: 0,
-          totalProductionCost: 0,
-          totalRevenue: 0,
-          totalCostOfSoldItems: 0,
-          grossProfit: 0,
-          additionalExpenses: 0,
-          netProfit: 0,
-          totalWastageCost: 0,
-          totalRemainingUnsoldValue: 0,
-          totalUnsoldInventoryValue: 0,
-          entryCount: 0,
-          expenseCount: 0,
-        },
-        monthlyTotals: {
-          totalProducedQuantity: 0,
-          totalSoldQuantity: 0,
-          totalUnsoldQuantity: 0,
-          totalDiscardedQuantity: 0,
-          totalRemainingUnsoldQuantity: 0,
-          totalProductionCost: 0,
-          totalRevenue: 0,
-          totalCostOfSoldItems: 0,
-          grossProfit: 0,
-          additionalExpenses: 0,
-          netProfit: 0,
-          totalWastageCost: 0,
-          totalRemainingUnsoldValue: 0,
-          totalUnsoldInventoryValue: 0,
-          entryCount: 0,
-          expenseCount: 0,
-        },
-        yearlyTotals: {
-          totalProducedQuantity: 0,
-          totalSoldQuantity: 0,
-          totalUnsoldQuantity: 0,
-          totalDiscardedQuantity: 0,
-          totalRemainingUnsoldQuantity: 0,
-          totalProductionCost: 0,
-          totalRevenue: 0,
-          totalCostOfSoldItems: 0,
-          grossProfit: 0,
-          additionalExpenses: 0,
-          netProfit: 0,
-          totalWastageCost: 0,
-          totalRemainingUnsoldValue: 0,
-          totalUnsoldInventoryValue: 0,
-          entryCount: 0,
-          expenseCount: 0,
-        },
-        dailyTrend: [],
-        monthlyComparison: [],
-        bestSellingItems: [],
-      });
-      toast.error(err instanceof Error ? err.message : t("common.unexpectedError"));
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
     } finally {
       setLoading(false);
     }
@@ -184,10 +162,42 @@ export function DashboardPage() {
     void loadDashboard();
   }, [loadDashboard]);
 
-  const isTodayPreset = preset === "today";
+  const openQuickExpense = () => {
+    expenseForm.reset({
+      title: "",
+      category: "OTHER_EXPENSES",
+      amount: 0,
+      date: getTodayDhakaClient(),
+      notes: "",
+    });
+    setExpenseModalOpen(true);
+  };
+
+  const onSubmitQuickExpense = async (values: QuickExpenseValues) => {
+    setSavingExpense(true);
+    try {
+      await apiRequest("/api/expenses", {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      toast.success(t("expenses.savedSuccess"));
+      setExpenseModalOpen(false);
+      await loadDashboard();
+      await refreshSettings();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : t("common.unexpectedError")
+      );
+    } finally {
+      setSavingExpense(false);
+    }
+  };
+
+  const isToday = preset === "today";
   const period = data?.periodTotals;
-  const monthly = data?.monthlyTotals;
-  const yearly = data?.yearlyTotals;
+  const netProfit = period?.netProfit ?? 0;
+  const isProfitPositive = netProfit > 0;
+  const isProfitNegative = netProfit < 0;
 
   const dailyChartData = (data?.dailyTrend ?? []).map((row) => ({
     ...row,
@@ -199,40 +209,49 @@ export function DashboardPage() {
     label: getMonthLabel(row.month, language, true),
   }));
 
-  const bestSellingChartData = (data?.bestSellingItems ?? []).map((item) => ({
-    ...item,
-    shortName:
-      item.itemName.length > 16
-        ? `${item.itemName.slice(0, 15)}…`
-        : item.itemName,
-  }));
+  const reportHref =
+    preset === "custom"
+      ? `/reports?preset=custom&from=${appliedCustom.from}&to=${appliedCustom.to}`
+      : `/reports?preset=${preset}`;
 
   return (
     <div className="space-y-6">
-      {/* Header & Date Filter */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* Friendly Header & Period Filter */}
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5 shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight leading-snug">
               {t("dashboard.title")}
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm sm:text-base text-muted-foreground">
               {t("dashboard.subtitle")}
             </p>
           </div>
           {data && (
-            <div className="inline-flex items-center gap-2 self-start rounded-lg bg-muted/70 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-              <CalendarDays className="h-3.5 w-3.5 text-primary" />
+            <div className="inline-flex items-center gap-2 self-start rounded-xl bg-muted/70 px-3.5 py-2 text-xs sm:text-sm font-medium text-muted-foreground">
+              <CalendarDays className="h-4 w-4 text-primary shrink-0" />
               <span>
                 {data.range.from === data.range.to
-                  ? formatDisplayDate(data.range.from, settings.dateFormat, language)
-                  : `${formatDisplayDate(data.range.from, settings.dateFormat, language)} – ${formatDisplayDate(data.range.to, settings.dateFormat, language)}`}
+                  ? formatDisplayDate(
+                      data.range.from,
+                      settings.dateFormat,
+                      language
+                    )
+                  : `${formatDisplayDate(
+                      data.range.from,
+                      settings.dateFormat,
+                      language
+                    )} – ${formatDisplayDate(
+                      data.range.to,
+                      settings.dateFormat,
+                      language
+                    )}`}
               </span>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (
             <Button
               key={p}
@@ -240,7 +259,7 @@ export function DashboardPage() {
               size="sm"
               variant={preset === p ? "default" : "outline"}
               onClick={() => setPreset(p)}
-              className="text-xs"
+              className="rounded-xl"
             >
               {t(`dashboard.presets.${p}`)}
             </Button>
@@ -250,26 +269,25 @@ export function DashboardPage() {
         {preset === "custom" && (
           <div className="flex flex-wrap items-end gap-3 border-t pt-3">
             <div className="space-y-1">
-              <Label className="text-xs">{t("dashboard.from")}</Label>
+              <Label className="text-sm">{t("dashboard.from")}</Label>
               <Input
                 type="date"
                 value={customFrom}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="w-40"
+                className="w-44"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">{t("dashboard.to")}</Label>
+              <Label className="text-sm">{t("dashboard.to")}</Label>
               <Input
                 type="date"
                 value={customTo}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="w-40"
+                className="w-44"
               />
             </div>
             <Button
               type="button"
-              size="sm"
               onClick={() =>
                 setAppliedCustom({ from: customFrom, to: customTo })
               }
@@ -280,151 +298,350 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* Primary KPI Grid */}
+      {/* Top 4 Distinct KPI Cards */}
       {loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-28 rounded-xl" />
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-32 rounded-2xl" />
           ))}
         </div>
       ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <MetricCard
-              title={
-                isTodayPreset
-                  ? t("dashboard.metrics.todayTotalSales")
-                  : t("dashboard.metrics.periodTotalSales")
-              }
-              value={`${formatNumber(period?.totalSoldQuantity ?? 0)} ${t("common.units")}`}
-              subtext={t("dashboard.metrics.entriesSubtext", {
-                count: period?.entryCount ?? 0,
-              })}
-              icon={ShoppingBag}
-              tone="blue"
-            />
-            <MetricCard
-              title={
-                isTodayPreset
-                  ? t("dashboard.metrics.todayTotalRevenue")
-                  : t("dashboard.metrics.periodTotalRevenue")
-              }
-              value={formatCurrency(period?.totalRevenue ?? 0, sym)}
-              subtext={`${t("dashboard.metrics.costOfSoldItems")}: ${formatCurrency(period?.totalCostOfSoldItems ?? 0, sym)}`}
-              icon={Banknote}
-              tone="emerald"
-            />
-            <MetricCard
-              title={
-                isTodayPreset
-                  ? t("dashboard.metrics.todayProductionCost")
-                  : t("dashboard.metrics.periodProductionCost")
-              }
-              value={formatCurrency(period?.totalProductionCost ?? 0, sym)}
-              subtext={t("dashboard.metrics.producedSubtext", {
-                produced: formatNumber(period?.totalProducedQuantity ?? 0),
-                unsold: formatNumber(period?.totalUnsoldQuantity ?? 0),
-              })}
-              icon={Factory}
-              tone="amber"
-            />
-            <MetricCard
-              title={
-                isTodayPreset
-                  ? t("dashboard.metrics.todayGrossProfit")
-                  : t("dashboard.metrics.periodGrossProfit")
-              }
-              value={formatCurrency(period?.grossProfit ?? 0, sym)}
-              subtext={`${t("dashboard.metrics.periodNetProfit")}: ${formatCurrency(period?.netProfit ?? 0, sym)}`}
-              icon={TrendingUp}
-              tone={(period?.grossProfit ?? 0) >= 0 ? "emerald" : "rose"}
-              valueClassName={
-                (period?.grossProfit ?? 0) < 0 ? "text-rose-600" : undefined
-              }
-            />
-            <MetricCard
-              title={t("dashboard.metrics.totalItemsSold")}
-              value={formatNumber(period?.totalSoldQuantity ?? 0)}
-              subtext={t("dashboard.metrics.expensesSubtext", {
-                amount: formatCurrency(period?.additionalExpenses ?? 0, sym),
-              })}
-              icon={PackageCheck}
-              tone="indigo"
-            />
-          </div>
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            title={
+              isToday
+                ? t("dashboard.metrics.todaySales")
+                : t("dashboard.metrics.periodSales")
+            }
+            value={`${formatNumber(period?.totalSoldQuantity ?? 0)} ${t("common.units")}`}
+            subtext={t("dashboard.metrics.entriesSubtext", {
+              count: period?.entryCount ?? 0,
+            })}
+            icon={ShoppingBag}
+            tone="blue"
+          />
 
-          {/* Monthly & Yearly KPI Grid */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <MetricCard
-              title={`${t("dashboard.metrics.monthlyRevenue")} (${data ? getMonthLabel(data.range.month, language, true) : ""})`}
-              value={formatCurrency(monthly?.totalRevenue ?? 0, sym)}
-              subtext={`${formatNumber(monthly?.totalSoldQuantity ?? 0)} ${t("common.units")}`}
-              icon={BarChart2}
-              tone="blue"
-            />
-            <MetricCard
-              title={`${t("dashboard.metrics.monthlyProductionCost")} (${data ? getMonthLabel(data.range.month, language, true) : ""})`}
-              value={formatCurrency(monthly?.totalProductionCost ?? 0, sym)}
-              subtext={`${t("dashboard.metrics.costOfSoldItems")}: ${formatCurrency(monthly?.totalCostOfSoldItems ?? 0, sym)}`}
-              icon={Factory}
-              tone="amber"
-            />
-            <MetricCard
-              title={`${t("dashboard.metrics.monthlyProfit")} (${data ? getMonthLabel(data.range.month, language, true) : ""})`}
-              value={formatCurrency(monthly?.netProfit ?? 0, sym)}
-              subtext={t("dashboard.metrics.grossSubtext", {
-                amount: formatCurrency(monthly?.grossProfit ?? 0, sym),
-              })}
-              icon={Wallet}
-              tone={(monthly?.netProfit ?? 0) >= 0 ? "emerald" : "rose"}
-              valueClassName={
-                (monthly?.netProfit ?? 0) < 0 ? "text-rose-600" : undefined
-              }
-            />
-            <MetricCard
-              title={`${t("dashboard.metrics.yearlyRevenue")} (${data?.range.year ?? ""})`}
-              value={formatCurrency(yearly?.totalRevenue ?? 0, sym)}
-              subtext={`${formatNumber(yearly?.totalSoldQuantity ?? 0)} ${t("common.units")}`}
-              icon={TrendingUp}
-              tone="indigo"
-            />
-            <MetricCard
-              title={`${t("dashboard.metrics.yearlyProfit")} (${data?.range.year ?? ""})`}
-              value={formatCurrency(yearly?.netProfit ?? 0, sym)}
-              subtext={t("dashboard.metrics.grossSubtext", {
-                amount: formatCurrency(yearly?.grossProfit ?? 0, sym),
-              })}
-              icon={Award}
-              tone={(yearly?.netProfit ?? 0) >= 0 ? "emerald" : "rose"}
-              valueClassName={
-                (yearly?.netProfit ?? 0) < 0 ? "text-rose-600" : undefined
-              }
-            />
-          </div>
-        </>
+          <MetricCard
+            title={
+              isToday
+                ? t("dashboard.metrics.todayRevenue")
+                : t("dashboard.metrics.periodRevenue")
+            }
+            value={formatCurrency(period?.totalRevenue ?? 0, sym)}
+            subtext={t("dashboard.metrics.soldCostSubtext", {
+              amount: formatCurrency(period?.totalCostOfSoldItems ?? 0, sym),
+            })}
+            icon={Banknote}
+            tone="indigo"
+          />
+
+          <MetricCard
+            title={
+              isToday
+                ? t("dashboard.metrics.todayProfit")
+                : t("dashboard.metrics.periodProfit")
+            }
+            value={`${netProfit > 0 ? "+" : ""}${formatCurrency(netProfit, sym)}`}
+            statusIndicator={
+              <div className="flex items-center gap-1.5">
+                <Badge
+                  variant={
+                    isProfitNegative
+                      ? "destructive"
+                      : isProfitPositive
+                        ? "success"
+                        : "secondary"
+                  }
+                >
+                  {isProfitNegative ? (
+                    <TrendingDown className="h-3.5 w-3.5" />
+                  ) : isProfitPositive ? (
+                    <TrendingUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <Minus className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {isProfitNegative
+                      ? t("common.lossStatus")
+                      : isProfitPositive
+                        ? t("common.profitStatus")
+                        : t("common.breakEvenStatus")}
+                  </span>
+                </Badge>
+              </div>
+            }
+            subtext={t("dashboard.metrics.grossProfitLabel", {
+              amount: formatCurrency(period?.grossProfit ?? 0, sym),
+            })}
+            icon={isProfitNegative ? TrendingDown : TrendingUp}
+            tone={isProfitNegative ? "rose" : "emerald"}
+            valueClassName={
+              isProfitNegative
+                ? "text-rose-600 dark:text-rose-400"
+                : isProfitPositive
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : undefined
+            }
+          />
+
+          <MetricCard
+            title={
+              isToday
+                ? t("dashboard.metrics.todayExpenses")
+                : t("dashboard.metrics.periodExpenses")
+            }
+            value={formatCurrency(period?.additionalExpenses ?? 0, sym)}
+            subtext={t("dashboard.metrics.productionCostSubtext", {
+              amount: formatCurrency(period?.totalProductionCost ?? 0, sym),
+            })}
+            icon={Wallet}
+            tone="amber"
+          />
+        </div>
       )}
 
-      {/* Daily Trend Charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Prominent Quick Actions */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg sm:text-xl">
+            {t("dashboard.quickActionsTitle")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <Button
+              asChild
+              size="lg"
+              className="w-full justify-start h-14 text-base font-semibold shadow-sm"
+            >
+              <Link to="/daily-sales?mode=sales">
+                <ShoppingBag className="h-5 w-5" />
+                <span className="truncate">
+                  {t("dashboard.quickActions.addSales")}
+                </span>
+              </Link>
+            </Button>
+
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="w-full justify-start h-14 text-base font-semibold border-2"
+            >
+              <Link to="/daily-sales?mode=production">
+                <Factory className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                <span className="truncate">
+                  {t("dashboard.quickActions.addProduction")}
+                </span>
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={openQuickExpense}
+              className="w-full justify-start h-14 text-base font-semibold border-2"
+            >
+              <Plus className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+              <span className="truncate">
+                {t("dashboard.quickActions.addExpense")}
+              </span>
+            </Button>
+
+            <Button
+              asChild
+              variant="secondary"
+              size="lg"
+              className="w-full justify-start h-14 text-base font-semibold"
+            >
+              <Link to={reportHref}>
+                <FileBarChart2 className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+                <span className="truncate">
+                  {t("dashboard.quickActions.viewReport")}
+                </span>
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Today's / Selected Period Business Summary */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-lg sm:text-xl">
+              {isToday
+                ? t("dashboard.summaryTitle")
+                : t("dashboard.periodSummaryTitle")}
+            </CardTitle>
+            {period && period.entryCount > 0 && (
+              <Badge
+                variant={
+                  isProfitNegative
+                    ? "destructive"
+                    : isProfitPositive
+                      ? "success"
+                      : "secondary"
+                }
+                className="text-sm px-3 py-1"
+              >
+                {isProfitNegative ? (
+                  <TrendingDown className="h-4 w-4" />
+                ) : (
+                  <TrendingUp className="h-4 w-4" />
+                )}
+                <span>
+                  {t("dashboard.summaryLabels.netProfit")}:{" "}
+                  {netProfit > 0 ? "+" : ""}
+                  {formatCurrency(netProfit, sym)}
+                </span>
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {period && period.entryCount === 0 && period.expenseCount === 0 ? (
+            <EmptyState
+              icon={ShoppingBag}
+              title={t("dashboard.noSalesTodayTitle")}
+              description={t("dashboard.noSalesTodayDesc")}
+              action={
+                <Button asChild size="lg">
+                  <Link to="/daily-sales">
+                    <Plus className="h-5 w-5" />
+                    {t("dashboard.addTodaySalesBtn")}
+                  </Link>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {/* Item Quantities Summary */}
+              <div className="rounded-xl border bg-muted/25 divide-y">
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="flex items-center gap-2.5 text-muted-foreground">
+                    <Package className="h-4 w-4 text-sky-600" />
+                    {t("dashboard.summaryLabels.produced")}
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    {formatNumber(period?.totalProducedQuantity ?? 0)}{" "}
+                    {t("common.units")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="flex items-center gap-2.5 text-muted-foreground">
+                    <PackageCheck className="h-4 w-4 text-emerald-600" />
+                    {t("dashboard.summaryLabels.sold")}
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    {formatNumber(period?.totalSoldQuantity ?? 0)}{" "}
+                    {t("common.units")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="flex items-center gap-2.5 text-muted-foreground">
+                    <PackageX className="h-4 w-4 text-amber-600" />
+                    {t("dashboard.summaryLabels.remaining")}
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    {formatNumber(period?.totalRemainingUnsoldQuantity ?? 0)}{" "}
+                    {t("common.units")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="flex items-center gap-2.5 text-muted-foreground">
+                    <Trash2 className="h-4 w-4 text-rose-600" />
+                    {t("dashboard.summaryLabels.wasted")}
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    {formatNumber(period?.totalDiscardedQuantity ?? 0)}{" "}
+                    {t("common.units")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Financial Summary */}
+              <div className="rounded-xl border bg-muted/25 divide-y">
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="text-muted-foreground">
+                    {t("dashboard.summaryLabels.revenue")}
+                  </span>
+                  <span className="font-bold tabular-nums text-sky-700 dark:text-sky-300">
+                    {formatCurrency(period?.totalRevenue ?? 0, sym)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="text-muted-foreground">
+                    {t("dashboard.summaryLabels.grossProfit")}
+                  </span>
+                  <span
+                    className={`font-bold tabular-nums ${
+                      (period?.grossProfit ?? 0) >= 0
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {formatCurrency(period?.grossProfit ?? 0, sym)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 text-base">
+                  <span className="text-muted-foreground">
+                    {t("dashboard.summaryLabels.expenses")}
+                  </span>
+                  <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                    −{formatCurrency(period?.additionalExpenses ?? 0, sym)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3.5 text-base bg-card rounded-b-xl">
+                  <span className="font-semibold flex items-center gap-2">
+                    {isProfitNegative ? (
+                      <TrendingDown className="h-4 w-4 text-rose-600" />
+                    ) : (
+                      <TrendingUp className="h-4 w-4 text-emerald-600" />
+                    )}
+                    {t("dashboard.summaryLabels.netProfit")}
+                  </span>
+                  <span
+                    className={`text-lg font-bold tabular-nums ${
+                      isProfitNegative
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    }`}
+                  >
+                    {netProfit > 0 ? "+" : ""}
+                    {formatCurrency(netProfit, sym)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Clean Performance Overview Charts (3 focused charts) */}
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card>
-          <CardHeader>
-            <CardTitle>{t("dashboard.charts.dailyRevenueTitle")}</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base sm:text-lg">
+              {t("dashboard.charts.dailySalesTitle")}
+            </CardTitle>
             <CardDescription>
-              {t("dashboard.charts.dailyRevenueSubtitle")}
+              {t("dashboard.charts.dailySalesSubtitle")}
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={dailyChartData}>
                 <defs>
-                  <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0} />
+                  <linearGradient id="dashRevGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={52} />
                 <Tooltip
                   formatter={(value: number) => formatCurrency(value, sym)}
                   contentStyle={{
@@ -434,22 +651,13 @@ export function DashboardPage() {
                     color: "hsl(var(--foreground))",
                   }}
                 />
-                <Legend />
                 <Area
                   type="monotone"
                   dataKey="revenue"
                   name={t("dashboard.charts.revenue")}
-                  stroke="#059669"
+                  stroke="#0284c7"
                   strokeWidth={2.5}
-                  fill="url(#revFill)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="productionCost"
-                  name={t("dashboard.charts.productionCost")}
-                  stroke="#d97706"
-                  strokeWidth={2}
-                  fillOpacity={0}
+                  fill="url(#dashRevGrad)"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -457,18 +665,59 @@ export function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>{t("dashboard.charts.dailyProfitTitle")}</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base sm:text-lg">
+              {t("dashboard.charts.monthlyRevenueTitle")}
+            </CardTitle>
             <CardDescription>
-              {t("dashboard.charts.dailyProfitSubtitle")}
+              {t("dashboard.charts.monthlyRevenueSubtitle", {
+                year: data?.range.year ?? "",
+              })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={dailyChartData}>
+              <BarChart data={monthlyChartData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={52} />
+                <Tooltip
+                  formatter={(value: number) => formatCurrency(value, sym)}
+                  contentStyle={{
+                    borderRadius: "0.75rem",
+                    border: "1px solid hsl(var(--border))",
+                    background: "hsl(var(--card))",
+                    color: "hsl(var(--foreground))",
+                  }}
+                />
+                <Bar
+                  dataKey="revenue"
+                  name={t("dashboard.charts.revenue")}
+                  fill="#059669"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base sm:text-lg">
+              {t("dashboard.charts.monthlyProfitTitle")}
+            </CardTitle>
+            <CardDescription>
+              {t("dashboard.charts.monthlyProfitSubtitle", {
+                year: data?.range.year ?? "",
+              })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={monthlyChartData}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={52} />
                 <Tooltip
                   formatter={(value: number) => formatCurrency(value, sym)}
                   contentStyle={{
@@ -484,8 +733,8 @@ export function DashboardPage() {
                   dataKey="grossProfit"
                   name={t("dashboard.charts.grossProfit")}
                   stroke="#0284c7"
-                  strokeWidth={2.5}
-                  dot={{ r: 3 }}
+                  strokeWidth={2}
+                  dot={false}
                 />
                 <Line
                   type="monotone"
@@ -495,175 +744,120 @@ export function DashboardPage() {
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="expenses"
-                  name={t("dashboard.charts.expenses")}
-                  stroke="#e11d48"
-                  strokeWidth={1.8}
-                  strokeDasharray="4 4"
-                  dot={false}
-                />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
       </div>
 
-      {/* Monthly Comparisons & Best Selling Items */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <CardTitle>{t("dashboard.charts.monthlyComparisonTitle")}</CardTitle>
-            <CardDescription>
-              {t("dashboard.charts.monthlyComparisonSubtitle", {
-                year: data?.range.year ?? "",
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyChartData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip
-                  formatter={(value: number) => formatCurrency(value, sym)}
-                  contentStyle={{
-                    borderRadius: "0.75rem",
-                    border: "1px solid hsl(var(--border))",
-                    background: "hsl(var(--card))",
-                    color: "hsl(var(--foreground))",
-                  }}
-                />
-                <Legend />
-                <Bar
-                  dataKey="revenue"
-                  name={t("dashboard.charts.revenue")}
-                  fill="#0284c7"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="productionCost"
-                  name={t("dashboard.charts.productionCost")}
-                  fill="#d97706"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="grossProfit"
-                  name={t("dashboard.charts.grossProfit")}
-                  fill="#059669"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="netProfit"
-                  name={t("dashboard.charts.netProfit")}
-                  fill="#4f46e5"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+      {/* Quick Add Expense Modal */}
+      <Dialog open={expenseModalOpen} onOpenChange={setExpenseModalOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl">
+              {t("expenses.addExpense")}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={expenseForm.handleSubmit(onSubmitQuickExpense)}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-exp-title">
+                {t("expenses.fields.title")}
+              </Label>
+              <Input
+                id="quick-exp-title"
+                placeholder={t("expenses.fields.titlePlaceholder")}
+                {...expenseForm.register("title")}
+              />
+              {expenseForm.formState.errors.title && (
+                <p className="text-sm text-destructive">
+                  {t(expenseForm.formState.errors.title.message ?? "")}
+                </p>
+              )}
+            </div>
 
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle>{t("dashboard.charts.bestSellingTitle")}</CardTitle>
-            <CardDescription>
-              {t("dashboard.charts.bestSellingSubtitle")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {bestSellingChartData.length === 0 ? (
-              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                {t("dashboard.noItemsInRange")}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>{t("expenses.fields.category")}</Label>
+                <Select
+                  value={expenseForm.watch("category")}
+                  onValueChange={(val) =>
+                    expenseForm.setValue("category", val as ExpenseCategory)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXPENSE_CATEGORIES.map((cat) => (
+                      <SelectItem key={cat} value={cat}>
+                        {t(`expenses.categories.${cat}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={bestSellingChartData}
-                      layout="vertical"
-                      margin={{ left: 10, right: 16 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis type="number" tick={{ fontSize: 11 }} />
-                      <YAxis
-                        type="category"
-                        dataKey="shortName"
-                        width={110}
-                        tick={{ fontSize: 11 }}
-                      />
-                      <Tooltip
-                        formatter={(value: number) =>
-                          `${formatNumber(value)} ${t("common.units")}`
-                        }
-                        contentStyle={{
-                          borderRadius: "0.75rem",
-                          border: "1px solid hsl(var(--border))",
-                          background: "hsl(var(--card))",
-                          color: "hsl(var(--foreground))",
-                        }}
-                      />
-                      <Bar
-                        dataKey="totalSold"
-                        name={t("dashboard.charts.unitsSold")}
-                        fill="#059669"
-                        radius={[0, 4, 4, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
 
-                <div className="divide-y rounded-lg border">
-                  {bestSellingChartData.slice(0, 5).map((item, idx) => (
-                    <div
-                      key={item.key}
-                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                            idx === 0
-                              ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                              : "bg-muted text-muted-foreground"
-                          )}
-                        >
-                          {idx + 1}
-                        </span>
-                        <span className="truncate font-medium">
-                          {item.itemName}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                        <span className="text-muted-foreground">
-                          {formatNumber(item.totalSold)} {t("common.units")}
-                        </span>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          {formatCurrency(item.totalRevenue, sym)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="quick-exp-date">
+                  {t("expenses.fields.date")}
+                </Label>
+                <Input
+                  id="quick-exp-date"
+                  type="date"
+                  {...expenseForm.register("date")}
+                />
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </div>
 
-      {/* Accounting Logic Callout */}
-      <div className="flex items-start gap-3 rounded-xl border bg-muted/40 p-4 text-xs sm:text-sm">
-        <Info className="h-5 w-5 shrink-0 text-primary mt-0.5" />
-        <div>
-          <p className="font-semibold">{t("dashboard.accountingNoteTitle")}</p>
-          <p className="text-muted-foreground mt-0.5">
-            {t("dashboard.accountingNoteBody")}
-          </p>
-        </div>
-      </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-exp-amount">
+                {t("expenses.fields.amount")}
+              </Label>
+              <Input
+                id="quick-exp-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                placeholder={t("expenses.fields.amountPlaceholder")}
+                {...expenseForm.register("amount")}
+              />
+              {expenseForm.formState.errors.amount && (
+                <p className="text-sm text-destructive">
+                  {t(expenseForm.formState.errors.amount.message ?? "")}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-exp-notes">
+                {t("expenses.fields.notes")} ({t("common.optional")})
+              </Label>
+              <Textarea
+                id="quick-exp-notes"
+                placeholder={t("expenses.fields.notesPlaceholder")}
+                {...expenseForm.register("notes")}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setExpenseModalOpen(false)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={savingExpense}>
+                {savingExpense ? t("common.saving") : t("common.save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
